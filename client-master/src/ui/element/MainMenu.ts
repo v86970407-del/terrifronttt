@@ -1,14 +1,11 @@
-import {getDefaultMapIds} from "../../map/MapRegistry";
 import {getSetting, getSettingObject, registerSettingListener} from "../../util/settings/UserSettingManager";
-import {GameModeIds} from "../../network/protocol/util/GameTypeIds";
 import {registerClickListener} from "../UIEventResolver";
 import {loadValidatedInput} from "../type/ValidatedInput";
-import {showPanel} from "../type/UIPanel";
 import {getUIElement, hideAllUIElements, loadStaticElement, showUIElement} from "../UIManager";
 import {t} from "../../util/Lang";
-import {buildButton, displayAlert} from "../type/TextNode";
-import {buildContainer} from "../type/ContentField";
-import {gameLoadFailRegistry, tryStartGame} from "../../game/GameLoader";
+import {displayAlert} from "../type/TextNode";
+import {gameLoadFailRegistry} from "../../game/GameLoader";
+import {openMapSelector} from "./MapSelector";
 import {closeMultiplayerLobby, openMultiplayerLobby} from "./MultiplayerLobby";
 import buttonSoundUrl from "../../../resources/assets/button-sound.ogg";
 import backgroundMusicUrl from "../../../resources/assets/Wintry by Matthew C. Wright.mp3";
@@ -86,7 +83,7 @@ document.addEventListener("keydown", event => {
 function playButtonSound(event: Event): void {
 	if (!(event.target instanceof Element)) return;
 	const button = event.target.closest("button");
-	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel") && !button.closest("#GameSettings"))) return;
+	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel") && !button.closest("#GameSettings") && !button.closest("#MapSelector"))) return;
 	buttonSound.currentTime = 0;
 	void buttonSound.play().catch(error => console.warn("Failed to play homepage button sound.", error));
 }
@@ -425,11 +422,7 @@ registerSettingListener("dark-mode", isDark => {
 	window.dispatchEvent(new Event("menu-theme-change"));
 });
 
-registerClickListener("btnStartSingleplayer", () => {
-	showPanel(t("menu.map.select"), buildContainer("grid", "grid-3col", "map-select-grid").setContent(...getDefaultMapIds().sort((a, b) => a[1].name.localeCompare(b[1].name)).map(map =>
-		buildButton(map[1].name).onClick(() => tryStartGame(map[0], GameModeIds.FFA, 23452345, [{name: getSetting("player-name"), countryFlag: getSetting("country-flag")}], 0, true)))
-	));
-});
+registerClickListener("btnStartSingleplayer", openMapSelector);
 
 gameLoadFailRegistry.register(() => {
 	closeMultiplayerLobby();

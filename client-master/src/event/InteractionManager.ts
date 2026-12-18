@@ -34,6 +34,12 @@ class InteractionManager {
 	keyboard: PrioritizedEventHandlerRegistry<KeyboardEventListener> = new PrioritizedEventHandlerRegistry();
 	draggable: Set<EventTarget> = new Set();
 	dragTimeout: NodeJS.Timeout | null = null;
+	/** A press on a draggable element that has not moved far enough to count as a drag yet. */
+	dragPending: boolean = false;
+	/** Pointer type (mouse, touch, pen) of the current press, fingers need a bigger tolerance than a mouse. */
+	pressPointerType: string = "mouse";
+	/** True while a multi touch gesture (pinch / two finger pan) is going on, so lifting the fingers is not a click. */
+	gestureActive: boolean = false;
 	pressX: number = 0;
 	pressY: number = 0;
 	pressTarget: EventTarget | null = null;
@@ -52,14 +58,24 @@ class InteractionManager {
 
 	private onPointerDown(this: void, event: PointerEvent) {
 		interactionManager.touchPoints.set(event.pointerId, {x: event.x, y: event.y});
-		if (interactionManager.touchPoints.size > 1) return;
+		if (interactionManager.touchPoints.size > 1) {
+			// a second finger turns the touch into a pinch / pan gesture: it must never end in a click or attack
+			interactionManager.gestureActive = true;
+			return;
+		}
 
+		interactionManager.gestureActive = false;
 		interactionManager.pressX = event.x;
 		interactionManager.pressY = event.y;
 		interactionManager.pressTarget = event.target;
+		interactionManager.pressPointerType = event.pointerType;
 
 		if (event.target && interactionManager.draggable.has(event.target)) {
-			interactionManager.dragTimeout = setTimeout(interactionManager.startDrag, 1000);
+			interactionManager.dragPending = true;
+			// holding a mouse button down starts a drag after a second, fingers only drag by moving
+			if (event.pointerType !== "touch") {
+				interactionManager.dragTimeout = setTimeout(interactionManager.startDrag, 1000);
+			}
 		}
 		interactionManager.press.choose(event.x, event.y, event.target);
 		interactionManager.press.call(l => l.onClick(event.x, event.y));
@@ -80,10 +96,16 @@ class InteractionManager {
 			clearTimeout(interactionManager.dragTimeout);
 			interactionManager.dragTimeout = null;
 		}
+		interactionManager.dragPending = false;
+
+		const wasGesture = interactionManager.gestureActive;
+		interactionManager.gestureActive = false;
 
 		if (interactionManager.drag.has()) {
 			interactionManager.drag.call(l => l.onDragEnd(event.x, event.y));
 			interactionManager.drag.reset();
+		} else if (wasGesture || event.type === "pointercancel") {
+			// end of a pinch or a touch the browser took over: not a click
 		} else if (event.target === interactionManager.pressTarget) {
 			interactionManager.click.choose(event.x, event.y, event.target);
 			interactionManager.click.call(l => l.onClick(event.x, event.y));
@@ -91,9 +113,11 @@ class InteractionManager {
 	}
 
 	private onHover(this: void, event: PointerEvent) {
-		if (interactionManager.dragTimeout) {
-			if (Math.abs(event.x - interactionManager.pressX) + Math.abs(event.y - interactionManager.pressY) < 10) return;
-			clearTimeout(interactionManager.dragTimeout);
+		if (interactionManager.dragPending && interactionManager.touchPoints.size <= 1) {
+			// a finger wobbles more than a mouse, so it gets a bigger tolerance before a tap turns into a drag
+			const slop = interactionManager.pressPointerType === "touch" ? 18 : 10;
+			if (Math.abs(event.x - interactionManager.pressX) + Math.abs(event.y - interactionManager.pressY) < slop) return;
+			if (interactionManager.dragTimeout) clearTimeout(interactionManager.dragTimeout);
 			interactionManager.startDrag();
 		}
 
@@ -111,6 +135,7 @@ class InteractionManager {
 
 	private startDrag(this: void) {
 		interactionManager.dragTimeout = null;
+		interactionManager.dragPending = false;
 		interactionManager.drag.choose(interactionManager.pressX, interactionManager.pressY, interactionManager.pressTarget);
 		interactionManager.drag.call(l => l.onDragStart(interactionManager.pressX, interactionManager.pressY));
 	}

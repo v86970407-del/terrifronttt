@@ -1,6 +1,6 @@
 import type {APIMapInformation, MapVersion} from "../network/api/MapRegistryRoutes";
 import {apiToUserAccount, type UserAccount} from "../network/protocol/util/ProtocolUtils";
-import {decodeMap} from "./codec/MapCodec";
+import {decodeMap, type RawMapData} from "./codec/MapCodec";
 import {GameMap} from "./GameMap";
 import {downloadMap, getMapVersion} from "../network/api/MapRegistryRoutes";
 import {IllegalStateException} from "../util/Exceptions";
@@ -34,6 +34,21 @@ export async function mapFromId(id: string): Promise<GameMap> {
 	map.calculateAreaMap();
 	map.calculateDistanceMap();
 	return map;
+}
+
+/**
+ * Decodes a map's raw tile data without building the full game map (no area or distance calculation).
+ * Used by the map selector to draw previews, so it is much cheaper than {@link mapFromId}.
+ * @param id string ID of the map version
+ * @returns the decoded tiles and tile types
+ */
+export async function loadMapPreviewData(id: string): Promise<RawMapData> {
+	if (!mapCache.has(id)) {
+		mapCache.set(id, await downloadMap({id}).await(200));
+	}
+	const data = mapCache.get(id);
+	if (!data) throw new IllegalStateException("Invalid map cache");
+	return decodeMap(data);
 }
 
 /**

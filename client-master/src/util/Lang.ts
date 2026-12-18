@@ -133,7 +133,7 @@ const eng = {
 	"setting.select.wf@debug-renderer": "Toggle Debug Renderers",
 	"setting.select.wf@debug-renderer.title": "Debug Renderers",
 	"setting.boolean.wf@dark-mode": "Dark mode",
-	"setting.boolean.wf@hud-clock": "Display a clock in game hud",
+	"setting.boolean.wf@hud-clock": "Show the game timer in the game hud",
 	"setting.boolean.wf@disable-custom-cursor": "Disable Custom Cursor",
 	"setting.boolean.wf@disable-flags": "Disable Flags",
 	"setting.boolean.wf@game-feed": "Show game feed (attacks on you, conquests)",

@@ -16,6 +16,7 @@ import {t} from "../../util/Lang";
 import {buildButton, buildTextNode} from "../type/TextNode";
 import {getUsableFlagURL, markFlagFailed} from "../../util/flags/CountryFlags";
 import {gameRenderer} from "../../renderer/GameRenderer";
+import {isMobileUi} from "../../util/MobileSupport";
 
 //@module ui
 
@@ -101,6 +102,8 @@ gameTicker.registry.register(refreshSelector);
 gameInitRegistry.register(() => {
 	hideAllUIElements();
 	showUIElement("GameHud");
+	// the open leaderboard would cover a big part of a phone screen, tapping its header opens it
+	setLeaderboardExpanded(!isMobileUi());
 	setSliderValue(0.5);
 	refreshResources();
 });
@@ -158,10 +161,14 @@ resolveElement("leaderboardTitle").textContent = t("game.leaderboard.title").toL
 leaderboard.setAttribute("aria-label", t("game.leaderboard.title"));
 leaderboardRows.setAttribute("aria-label", t("game.leaderboard.players"));
 
+function setLeaderboardExpanded(expanded: boolean) {
+	leaderboardToggle.setAttribute("aria-expanded", String(expanded));
+	leaderboardContent.hidden = !expanded;
+	if (expanded) renderLeaderboardRows();
+}
+
 leaderboardToggle.addEventListener("click", () => {
-	const expanded = leaderboardToggle.getAttribute("aria-expanded") === "true";
-	leaderboardToggle.setAttribute("aria-expanded", String(!expanded));
-	leaderboardContent.hidden = expanded;
+	setLeaderboardExpanded(leaderboardToggle.getAttribute("aria-expanded") !== "true");
 });
 
 function updateLeaderboard() {

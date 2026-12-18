@@ -12,6 +12,8 @@ import europeMapPreview from "../../../resources/maps/Europe.png";
 import worldMapPreview from "../../../resources/maps/World.png";
 import whiteSeaMapPreview from "../../../resources/maps/attached-image-palette.png";
 import veldaraMapPreview from "../../../resources/maps/veldara-preview.png";
+import {hideLoadingScreen, showLoadingScreen} from "./LoadingScreen";
+import {cancelGameLoad} from "../../game/GameLoader";
 
 //@module ui
 
@@ -89,6 +91,8 @@ export function closeMultiplayerLobby(): void {
 
 /** Closes the lobby and goes back to the home screen. */
 function leaveLobby(): void {
+	cancelGameLoad();
+	hideLoadingScreen();
 	resetLobbyState();
 	if (abortController) {
 		abortController.abort();
@@ -105,6 +109,7 @@ function connectLobby(): void {
 		abortController = null;
 	}).catch(() => {
 		if (!lobbyPanelOpen) return;
+		hideLoadingScreen();
 		resetLobbyState();
 		hidePanel();
 		displayAlert("danger", "Could not connect to the game server");
@@ -122,6 +127,8 @@ function buildConnecting() {
  */
 function returnToQueue(): void {
 	if (!lobbyPanelOpen) return;
+	cancelGameLoad();
+	hideLoadingScreen();
 	cancelPendingCommit();
 	selectedGame = null;
 	selectionConfirmed = false;
@@ -155,6 +162,8 @@ function selectGame(game: GameQueueUpdatePacket): void {
 	if (!game.joined) {
 		sendPacket(new LobbyJoinPacket(game.gameId));
 	}
+	// Instead of sitting in a frozen lobby the player gets a loading screen until the game has started
+	showLoadingScreen(game.map, returnToQueue);
 	renderLobby();
 }
 
@@ -384,6 +393,7 @@ function updateSelection(packet: GameQueueUpdatePacket): void {
 		// the server removed the player from the game: back to the queue browser
 		selectedGame = null;
 		selectionConfirmed = false;
+		hideLoadingScreen();
 	} else {
 		// join not confirmed yet, keep showing the latest numbers
 		selectedGame = packet;
@@ -416,6 +426,7 @@ socketCloseRegistry.register(code => {
 		return;
 	}
 	if (lobbyPanelOpen) {
+		hideLoadingScreen();
 		resetLobbyState();
 		abortController = null;
 		hidePanel();

@@ -5,6 +5,7 @@ import {gameMap, isPlaying} from "../GameData";
 import {windowResizeHandler} from "../../event/WindowResizeHandler";
 import {gameInitRegistry, gameQuitRegistry} from "../Game";
 import {getSetting} from "../../util/settings/UserSettingManager";
+import {isMobileUi} from "../../util/MobileSupport";
 
 /**
  * Default map navigation handler.
@@ -21,10 +22,13 @@ class MapNavigationHandler implements ScrollEventListener, DragEventListener, Mu
 	 * Sets the initial zoom level and position to center the map on the screen.
 	 */
 	enable() {
-		const minXZoom = window.innerWidth / gameMap.width, minYZoom = window.innerHeight / gameMap.height;
+		// on phones the attack bar takes the bottom of the screen, so the map is centred in the space above it
+		const bottomReserved = isMobileUi() ? 72 : 0;
+		const availableHeight = window.innerHeight - bottomReserved;
+		const minXZoom = window.innerWidth / gameMap.width, minYZoom = availableHeight / gameMap.height;
 		this.zoom = 0.9 * Math.min(minXZoom, minYZoom);
 		this.x = (window.innerWidth - gameMap.width * this.zoom) / 2;
-		this.y = (window.innerHeight - gameMap.height * this.zoom) / 2;
+		this.y = (availableHeight - gameMap.height * this.zoom) / 2;
 		mapTransformHandler.scale.broadcast();
 		mapTransformHandler.move.broadcast();
 		interactionManager.drag.register(this, -100);

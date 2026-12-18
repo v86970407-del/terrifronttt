@@ -1,3 +1,4 @@
+import {isFullscreen, isFullscreenSupported, toggleFullscreen} from "../../util/MobileSupport";
 import {getSetting, getSettingObject, registerSettingListener, updateSetting, type SettingKey, type SettingType} from "../../util/settings/UserSettingManager";
 import {UIPanel} from "../type/UIPanel";
 import {blockInteraction} from "../UIEventResolver";
@@ -75,8 +76,14 @@ dialog.addEventListener("cancel", event => {
 	event.preventDefault();
 	panel.getCloseHandler()();
 });
+// A tap on the dimmed background closes the window. The press has to start there too: on touch screens the browser sends
+// a click after the finger lifts, and that one would land on the window that the tap itself just opened (and close it).
+let pressStartedOnBackground = false;
+dialog.addEventListener("pointerdown", event => pressStartedOnBackground = event.target === dialog);
 dialog.addEventListener("click", event => {
-	if (event.target === dialog) panel.getCloseHandler()(); // click on the dimmed background
+	const onBackground = event.target === dialog && pressStartedOnBackground;
+	pressStartedOnBackground = false;
+	if (onBackground) panel.getCloseHandler()();
 });
 closeButton.addEventListener("click", () => panel.getCloseHandler()());
 blockInteraction(dialog);
@@ -294,11 +301,21 @@ resetButton(audio);
 /* -------------------------------------------------------------------- Interface */
 
 const ui = addPage("interface", "Interface");
+if (isFullscreenSupported()) {
+	// phones: more room for the map without the browser bars
+	section(ui, "Screen");
+	const fullscreenButton = el("button", "gs-btn gs-btn-grey gs-wide", "Fullscreen");
+	fullscreenButton.type = "button";
+	const refreshFullscreenLabel = () => fullscreenButton.textContent = isFullscreen() ? "Exit fullscreen" : "Fullscreen";
+	fullscreenButton.addEventListener("click", () => void toggleFullscreen().then(refreshFullscreenLabel));
+	document.addEventListener("fullscreenchange", refreshFullscreenLabel);
+	ui.element.appendChild(fullscreenButton);
+}
 section(ui, "Home screen");
 cycle(ui, "home-ui-size", "Home page size", [{value: 0, label: "UI Small"}, {value: 1, label: "UI Large"}]);
 note(ui, "UI Large makes the home page bigger. The in-game interface is not affected.");
 section(ui, "Heads-up display");
-toggle(ui, "hud-clock", "Game clock");
+toggle(ui, "hud-clock", "Game timer");
 toggle(ui, "show-leaderboard", "Leaderboard");
 section(ui, "Game feed");
 toggle(ui, "game-feed", "Show game feed");
@@ -314,7 +331,7 @@ section(controls, "Map");
 cycle(controls, "zoom-speed", "Zoom speed", [{value: 50, label: "50%"}, {value: 100, label: "100%"}, {value: 150, label: "150%"}, {value: 200, label: "200%"}]);
 toggle(controls, "invert-zoom", "Invert scroll zoom");
 section(controls, "How to move");
-note(controls, "Scroll or pinch to zoom. Drag to move the map. Click land to attack or expand, and use the attack bar at the bottom to choose how many troops to send.");
+note(controls, "Scroll or pinch to zoom. Drag to move the map. Click or tap land to attack or expand, and use the attack bar at the bottom to choose how many troops to send.");
 resetButton(controls);
 
 /* ---------------------------------------------------------------------- Credits */

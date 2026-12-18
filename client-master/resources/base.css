@@ -4566,3 +4566,653 @@ html.lobby-active #defaultPanel {
 		background: var(--lobby-muted);
 	}
 }
+
+
+/* =====================================================================================================================
+ * Loading screen (LoadingScreen.ts)
+ *
+ * Full screen modal shown between picking a map and the game being ready: turning pixel hourglass, a caption and a
+ * "Go Back" button. It uses fixed colours instead of theme tokens so it looks the same in every theme.
+ * ===================================================================================================================== */
+
+dialog.loading-screen {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	background:
+		radial-gradient(ellipse at center, #16314a 0%, #0a1d2b 70%, #050d13 100%);
+	color: #ffffff;
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 16px;
+	line-height: 24px;
+	user-select: none;
+}
+
+dialog.loading-screen[open] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+dialog.loading-screen::backdrop {
+	background: #050d13;
+}
+
+.loading-screen-content {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 20px;
+	padding: 24px;
+	text-align: center;
+}
+
+.loading-screen-hourglass {
+	display: block;
+	width: clamp(84px, 16vmin, 140px);
+	height: auto;
+	aspect-ratio: 14 / 18;
+	overflow: visible;
+	filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.4));
+}
+
+.loading-screen-caption {
+	min-width: 16em;
+	margin: 0;
+	color: #cfe3f2;
+	text-shadow: 2px 2px 0 #050d13;
+	white-space: nowrap;
+}
+
+/* Same notched pixel button as the home menu, in the game's gold */
+.loading-screen-back {
+	margin-top: 4px;
+	padding: 14px 28px 4px;
+	border: none;
+	background: #f2ca54;
+	color: #302611;
+	font: inherit;
+	text-shadow: 1px 1px 0 rgba(255, 240, 174, 0.75);
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	clip-path: polygon(
+		0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+		calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+		100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+		4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+	);
+	box-shadow:
+		inset 0 2px 0 0 #fff0a3,
+		inset 0 -4px 0 0 #bd8e24;
+}
+
+.loading-screen-back:hover:not(:disabled),
+.loading-screen-back:focus-visible {
+	background: #ffdc70;
+	outline: none;
+}
+
+.loading-screen-back:active:not(:disabled) {
+	padding-top: 16px;
+	padding-bottom: 2px;
+	background: #dfb53d;
+}
+
+/* The game is ready and about to appear: it is too late to go back */
+.loading-screen-back:disabled {
+	background: #8d7a3c;
+	color: #4b4120;
+	text-shadow: none;
+	box-shadow: none;
+	cursor: default;
+	opacity: 0.6;
+}
+
+/* =====================================================================================================================
+ * Home menu: build number vs. "Go Back"
+ *
+ * The version label and the "Go Back" button of the theme, flag and server views both sit in the bottom left corner.
+ * While one of those views is open the label moves up above the button.
+ * ===================================================================================================================== */
+
+#MainMenuContainer:has(.home-menu-view:not(#homeMenuMainView):not([hidden])) .home-menu-version {
+	bottom: 72px;
+}
+
+
+/* =====================================================================================================================
+ * Loading screen: fade in / fade out (LoadingScreen.ts)
+ *
+ * It fades in over the home menu and, when the map selector opens behind it, fades out to reveal the selector.
+ * ===================================================================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+	dialog.loading-screen[open] {
+		animation: loading-screen-fade-in 0.3s ease-out;
+	}
+
+	dialog.loading-screen.loading-screen-leaving {
+		opacity: 0;
+		transition: opacity 0.45s ease-in;
+	}
+}
+
+dialog.loading-screen.loading-screen-leaving {
+	pointer-events: none;
+}
+
+@keyframes loading-screen-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+/* =====================================================================================================================
+ * Map selector (MapSelector.ts)
+ *
+ * Shown between "Singleplayer" and the game. The stage uses the game's own background colour (--ms-bg, set from the
+ * current theme) and every map is drawn with the game's tile colours, so a map looks like it does during a game.
+ * The selected map is centred, the previous and next maps peek in from the sides. Like the loading screen, the UI
+ * itself uses fixed colours so it reads the same in every theme.
+ *
+ * Animation: everything starts in its "hidden" pose; .ms-in moves it to the final pose. Removing .ms-in plays the
+ * same animation backwards, .ms-leaving then fades the whole screen out to reveal the home menu.
+ * ===================================================================================================================== */
+
+#MapSelector.ms-root {
+	--ms-bg: #0a1d2b;
+	--ms-ink: #ffffff;
+	--ms-shadow: rgba(3, 9, 16, 0.6);
+	--ms-gold: #f2ca54;
+	--ms-gold-hi: #fff0a3;
+	--ms-gold-lo: #bd8e24;
+	--ms-gold-hover: #ffdc70;
+	--ms-gold-press: #dfb53d;
+	--ms-gold-ink: #302611;
+	--ms-panel: #17314a;
+	--ms-panel-hi: #35597a;
+	--ms-panel-lo: #0d2133;
+	--ms-panel-ink: #cfe3f2;
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background:
+		radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--ms-bg) 88%, #ffffff) 0%, var(--ms-bg) 52%, color-mix(in srgb, var(--ms-bg) 62%, #000000) 100%);
+	color: var(--ms-ink);
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 16px;
+	line-height: 24px;
+	user-select: none;
+}
+
+#MapSelector.ms-leaving {
+	opacity: 0;
+	transition: opacity 0.4s ease-in;
+	pointer-events: none;
+}
+
+/* Title */
+
+#MapSelector .ms-title {
+	flex: none;
+	margin: 0;
+	padding: 28px 16px 0;
+	font-family: inherit;
+	font-size: 32px;
+	font-weight: normal;
+	line-height: 40px;
+	text-align: center;
+	text-shadow: 3px 3px 0 var(--ms-shadow);
+	opacity: 0;
+	transform: translateY(-28px);
+	transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+
+/* Stage and carousel */
+
+#MapSelector .ms-stage {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	outline: none;
+	touch-action: pan-y;
+	opacity: 0;
+	transform: scale(0.9);
+	transition: opacity 0.3s ease-in, transform 0.35s ease-in;
+}
+
+#MapSelector .ms-track {
+	position: absolute;
+	inset: 0;
+}
+
+#MapSelector .ms-slide {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	outline: 2px solid rgba(255, 255, 255, 0.1);
+	transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.24, 1), opacity 0.4s ease, filter 0.4s ease;
+	will-change: transform;
+}
+
+#MapSelector .ms-slide-active {
+	filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+}
+
+#MapSelector .ms-slide-side {
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	filter: brightness(0.78) saturate(0.85);
+}
+
+#MapSelector .ms-slide-side:hover {
+	filter: brightness(1) saturate(1);
+}
+
+#MapSelector .ms-map {
+	display: block;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+	pointer-events: none;
+}
+
+#MapSelector .ms-map-missing {
+	color: var(--ms-panel-ink);
+	text-shadow: 2px 2px 0 var(--ms-shadow);
+}
+
+/* Side arrows: stepped pixel triangles on a dark plate */
+
+#MapSelector .ms-arrow {
+	position: absolute;
+	top: 50%;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 56px;
+	height: 80px;
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: var(--ms-panel);
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	transform: translateY(-50%);
+	clip-path: polygon(
+		0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+		calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+		100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+		4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+	);
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-panel-hi),
+		inset 0 -4px 0 0 var(--ms-panel-lo);
+}
+
+#MapSelector .ms-arrow[hidden] {
+	display: none;
+}
+
+#MapSelector .ms-arrow-previous {
+	left: 12px;
+}
+
+#MapSelector .ms-arrow-next {
+	right: 12px;
+}
+
+#MapSelector .ms-arrow-icon {
+	display: block;
+	width: 24px;
+	height: 40px;
+	background: var(--ms-ink);
+	clip-path: polygon(0 0, 33.33% 0, 33.33% 20%, 66.67% 20%, 66.67% 40%, 100% 40%, 100% 60%, 66.67% 60%, 66.67% 80%, 33.33% 80%, 33.33% 100%, 0 100%);
+	filter: drop-shadow(2px 2px 0 var(--ms-panel-lo));
+}
+
+#MapSelector .ms-arrow-previous .ms-arrow-icon {
+	transform: scaleX(-1);
+}
+
+#MapSelector .ms-arrow:hover,
+#MapSelector .ms-arrow:focus-visible {
+	background: var(--ms-gold);
+	outline: none;
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-gold-hi),
+		inset 0 -4px 0 0 var(--ms-gold-lo);
+}
+
+#MapSelector .ms-arrow:hover .ms-arrow-icon,
+#MapSelector .ms-arrow:focus-visible .ms-arrow-icon {
+	background: var(--ms-gold-ink);
+	filter: none;
+}
+
+/* Bottom bar: Back (left), PLAY! (centre), map list (right) */
+
+#MapSelector .ms-footer {
+	flex: none;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	grid-template-areas: "back play picker";
+	align-items: end;
+	gap: 16px;
+	padding: 8px 24px 24px;
+	opacity: 0;
+	transform: translateY(32px);
+	transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+
+#MapSelector .ms-back {
+	grid-area: back;
+	justify-self: start;
+}
+
+#MapSelector .ms-play {
+	grid-area: play;
+}
+
+#MapSelector .ms-picker {
+	grid-area: picker;
+	justify-self: end;
+}
+
+/* Entrance: staggered, each part arrives a little after the previous one */
+
+#MapSelector.ms-in .ms-title {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.5s ease-out 0.2s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s;
+}
+
+#MapSelector.ms-in .ms-stage {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.6s ease-out 0.05s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s;
+}
+
+#MapSelector.ms-in .ms-footer {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.5s ease-out 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s;
+}
+
+/* Pixel buttons (same notched look as the home menu) */
+
+#MapSelector .ms-button {
+	margin: 0;
+	border: none;
+	font: inherit;
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	clip-path: polygon(
+		0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+		calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+		100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+		4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+	);
+}
+
+#MapSelector .ms-back {
+	padding: 14px 24px 4px;
+	background: var(--ms-panel);
+	color: var(--ms-ink);
+	text-shadow: 2px 2px 0 var(--ms-panel-lo);
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-panel-hi),
+		inset 0 -4px 0 0 var(--ms-panel-lo);
+}
+
+#MapSelector .ms-back:hover,
+#MapSelector .ms-back:focus-visible {
+	background: var(--ms-panel-hi);
+	outline: none;
+}
+
+#MapSelector .ms-play {
+	min-width: 240px;
+	padding: 18px 48px 8px;
+	background: var(--ms-gold);
+	color: var(--ms-gold-ink);
+	font-size: 24px;
+	line-height: 32px;
+	text-shadow: 1px 1px 0 rgba(255, 240, 174, 0.75);
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-gold-hi),
+		inset 0 -6px 0 0 var(--ms-gold-lo);
+}
+
+#MapSelector .ms-play:hover,
+#MapSelector .ms-play:focus-visible {
+	background: var(--ms-gold-hover);
+	outline: none;
+}
+
+#MapSelector .ms-back:active,
+#MapSelector .ms-play:active {
+	padding-top: 20px;
+	padding-bottom: 6px;
+}
+
+#MapSelector .ms-play:active {
+	background: var(--ms-gold-press);
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-gold-lo),
+		inset 0 -4px 0 0 var(--ms-gold-lo);
+}
+
+#MapSelector .ms-play:disabled {
+	background: #8d7a3c;
+	color: #4b4120;
+	text-shadow: none;
+	box-shadow: none;
+	cursor: default;
+	opacity: 0.6;
+}
+
+/* Map list (bottom right): shows the selected map's name, opens upwards */
+
+#MapSelector .ms-picker {
+	position: relative;
+	width: min(100%, 280px);
+}
+
+#MapSelector .ms-picker-button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	box-sizing: border-box;
+	width: 100%;
+	padding: 14px 16px 4px;
+	background: var(--ms-panel);
+	color: var(--ms-ink);
+	text-align: left;
+	text-shadow: 2px 2px 0 var(--ms-panel-lo);
+	border: none;
+	font: inherit;
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	clip-path: polygon(
+		0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+		calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+		100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+		4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+	);
+	box-shadow:
+		inset 0 2px 0 0 var(--ms-panel-hi),
+		inset 0 -4px 0 0 var(--ms-panel-lo);
+}
+
+#MapSelector .ms-picker-button:hover,
+#MapSelector .ms-picker-button:focus-visible,
+#MapSelector .ms-picker-open .ms-picker-button {
+	background: var(--ms-panel-hi);
+	outline: none;
+}
+
+#MapSelector .ms-picker-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#MapSelector .ms-picker-caret {
+	flex: none;
+	width: 16px;
+	height: 8px;
+	margin-bottom: 4px;
+	background: var(--ms-ink);
+	clip-path: polygon(37.5% 0, 62.5% 0, 62.5% 25%, 75% 25%, 75% 50%, 87.5% 50%, 87.5% 75%, 100% 75%, 100% 100%, 0 100%, 0 75%, 12.5% 75%, 12.5% 50%, 25% 50%, 25% 25%, 37.5% 25%);
+}
+
+#MapSelector .ms-picker-open .ms-picker-caret {
+	transform: scaleY(-1);
+}
+
+#MapSelector .ms-picker-list {
+	position: absolute;
+	bottom: calc(100% + 10px);
+	left: 0;
+	right: 0;
+	box-sizing: border-box;
+	max-height: min(244px, 42vh);
+	padding: 4px;
+	overflow-y: auto;
+	background: var(--ms-panel-lo);
+	box-shadow:
+		0 0 0 2px var(--ms-panel-hi),
+		0 0 0 4px var(--ms-panel-lo);
+	scrollbar-color: var(--ms-panel-hi) var(--ms-panel-lo);
+	scrollbar-width: thin;
+}
+
+#MapSelector .ms-picker-list[hidden] {
+	display: none;
+}
+
+#MapSelector .ms-picker-option {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	padding: 10px 12px 2px;
+	overflow: hidden;
+	border: none;
+	background: transparent;
+	color: var(--ms-panel-ink);
+	font: inherit;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+}
+
+#MapSelector .ms-picker-option:hover,
+#MapSelector .ms-picker-option:focus-visible {
+	background: var(--ms-panel);
+	color: var(--ms-ink);
+	outline: none;
+}
+
+#MapSelector .ms-picker-option-current,
+#MapSelector .ms-picker-option-current:hover,
+#MapSelector .ms-picker-option-current:focus-visible {
+	background: var(--ms-gold);
+	color: var(--ms-gold-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	#MapSelector .ms-picker-list:not([hidden]) {
+		animation: ms-list-in 0.16s steps(4) both;
+	}
+}
+
+@keyframes ms-list-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+#MapSelector .ms-arrow:focus-visible,
+#MapSelector .ms-back:focus-visible,
+#MapSelector .ms-play:focus-visible,
+#MapSelector .ms-picker-button:focus-visible {
+	outline: 2px solid var(--ms-ink);
+	outline-offset: 3px;
+}
+
+/* Small screens: PLAY! on its own row, Back and the map list below it */
+
+@media screen and (max-width: 760px) {
+	#MapSelector .ms-title {
+		padding-top: 20px;
+		font-size: 24px;
+		line-height: 32px;
+	}
+
+	#MapSelector .ms-footer {
+		grid-template-columns: auto 1fr;
+		grid-template-areas:
+			"play play"
+			"back picker";
+		gap: 12px;
+		padding: 8px 12px 16px;
+	}
+
+	#MapSelector .ms-play {
+		justify-self: center;
+		width: 100%;
+		max-width: 360px;
+	}
+
+	#MapSelector .ms-arrow {
+		width: 40px;
+		height: 64px;
+	}
+
+	#MapSelector .ms-arrow-icon {
+		width: 18px;
+		height: 30px;
+	}
+}
+
+@media screen and (max-height: 520px) {
+	#MapSelector .ms-title {
+		padding-top: 12px;
+		font-size: 24px;
+		line-height: 32px;
+	}
+
+	#MapSelector .ms-footer {
+		padding-bottom: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#MapSelector,
+	#MapSelector * {
+		transition: none !important;
+		animation: none !important;
+	}
+}

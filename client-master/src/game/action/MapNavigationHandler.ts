@@ -4,6 +4,7 @@ import {mapTransformHandler} from "../../event/MapTransformHandler";
 import {gameMap, isPlaying} from "../GameData";
 import {windowResizeHandler} from "../../event/WindowResizeHandler";
 import {gameInitRegistry, gameQuitRegistry} from "../Game";
+import {getSetting} from "../../util/settings/UserSettingManager";
 
 /**
  * Default map navigation handler.
@@ -40,7 +41,8 @@ class MapNavigationHandler implements ScrollEventListener, DragEventListener, Mu
 		interactionManager.multitouch.unregister(this);
 	}
 
-	onScroll(x: number, y: number, delta: number): void {
+	onScroll(x: number, y: number, rawDelta: number): void {
+		const delta = rawDelta * getSetting("zoom-speed") / 100 * (getSetting("invert-zoom") ? -1 : 1);
 		if (delta > 0) {
 			this.processZoom(x, y, this.zoom / (1 + delta / 600));
 		} else {

@@ -3,6 +3,7 @@ import {playerManager} from "../player/PlayerManager";
 import {gameTicker} from "../GameTicker";
 import {AttackExecutor} from "./AttackExecutor";
 import {gameMap} from "../GameData";
+import {notifyGame} from "../GameNotifications";
 
 class AttackActionHandler {
 	private attacks: AttackExecutor[] = [];
@@ -44,8 +45,9 @@ class AttackActionHandler {
 	 * @param target The player that is being attacked.
 	 * @param troops The amount of troops that are attacking.
 	 * @param borderTiles The tiles from which the attack is executed, or null to use the player's border tiles.
+	 * @param announce Whether to tell players about the attack (boat landings were already announced when the boat left).
 	 */
-	attackPlayer(player: Player, target: Player, troops: number, borderTiles: Set<number> | null = null): void {
+	attackPlayer(player: Player, target: Player, troops: number, borderTiles: Set<number> | null = null, announce: boolean = true): void {
 		const parent = this.getAttack(player, target);
 		if (parent) {
 			parent.modifyTroops(troops);
@@ -57,9 +59,11 @@ class AttackActionHandler {
 			if (opposite.oppose(troops)) return;
 			this.removeAttack(opposite);
 			troops -= opposite.getTroops();
+			notifyGame({type: "repelled", defender: player, attacker: target});
 		}
 
 		this.addAttack(player, target, troops, borderTiles);
+		if (announce) notifyGame({type: "attack", attacker: player, target, troops});
 	}
 
 	/**
@@ -127,6 +131,7 @@ class AttackActionHandler {
 				continue;
 			}
 			playerManager.getPlayer(attack.player.id).addTroops(attack.getTroops());
+			if (attack.target) notifyGame({type: "attack-ended", attacker: attack.player, target: attack.target, returned: attack.getTroops(), captured: attack.getCaptured()});
 			this.removeAttack(attack);
 		}
 	}

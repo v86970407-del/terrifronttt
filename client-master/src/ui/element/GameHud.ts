@@ -14,14 +14,35 @@ import {playerManager} from "../../game/player/PlayerManager";
 import {showPanel} from "../type/UIPanel";
 import {t} from "../../util/Lang";
 import {buildButton, buildTextNode} from "../type/TextNode";
-import {getCountryFlagURL} from "../../util/CountryFlag";
+import {getUsableFlagURL, markFlagFailed} from "../../util/flags/CountryFlags";
+import {gameRenderer} from "../../renderer/GameRenderer";
 
 //@module ui
 
 loadStaticElement("GameHud");
 
-registerClickListener("openSettings", () => showUIElement("SettingsPanel"));
-registerClickListener("exitGame", () => window.location.reload());
+registerClickListener("openSettings", () => showUIElement("GameSettings"));
+
+const leaderboardElement = resolveElement("leaderboard");
+registerSettingListener("show-leaderboard", show => leaderboardElement.style.display = show ? "" : "none");
+
+// Optional FPS counter next to the clock
+const fpsElement = resolveElement("hudFps");
+let fpsTimer: number | undefined;
+registerSettingListener("show-fps", show => {
+	window.clearInterval(fpsTimer);
+	fpsElement.hidden = !show;
+	if (!show) return;
+	let lastFrames = gameRenderer.getFrameCount();
+	let lastTime = performance.now();
+	fpsTimer = window.setInterval(() => {
+		const now = performance.now();
+		const frames = gameRenderer.getFrameCount();
+		fpsElement.textContent = `${Math.round((frames - lastFrames) * 1000 / (now - lastTime))} FPS`;
+		lastFrames = frames;
+		lastTime = now;
+	}, 500);
+});
 
 const gameClock: HTMLElement = (window.document.getElementById("gameClock") as HTMLElement);
 gameTicker.registry.register(() => gameClock.innerHTML = formatTime(gameTicker.getElapsedTime()));
@@ -191,13 +212,18 @@ function renderLeaderboardRows() {
 
 		const nameCell = document.createElement("span");
 		nameCell.classList.add("leaderboard-player");
-		const flagUrl = getSetting("disable-flags") ? undefined : getCountryFlagURL(entry.player.countryFlag);
+		const flagUrl = getSetting("disable-flags") ? undefined : getUsableFlagURL(entry.player.countryFlag);
 		if (flagUrl) {
 			const flag = document.createElement("img");
 			flag.classList.add("leaderboard-flag");
 			flag.src = flagUrl;
 			flag.alt = "";
 			flag.draggable = false;
+			flag.decoding = "async";
+			flag.addEventListener("error", () => {
+				markFlagFailed(entry.player.countryFlag);
+				flag.remove();
+			});
 			nameCell.appendChild(flag);
 		}
 		const name = document.createElement("span");

@@ -56,7 +56,7 @@ module.exports = {
 	module: {
 		rules: [
 			{
-				test: /(Europe|World|attached-image-palette)\.png$/i,
+				test: /(Europe|World|attached-image-palette|veldara-preview)\.png$/i,
 				type: "asset/resource",
 				generator: {
 					filename: "resources/maps/[name][ext]"

@@ -136,6 +136,7 @@ const eng = {
 	"setting.boolean.wf@hud-clock": "Display a clock in game hud",
 	"setting.boolean.wf@disable-custom-cursor": "Disable Custom Cursor",
 	"setting.boolean.wf@disable-flags": "Disable Flags",
+	"setting.boolean.wf@game-feed": "Show game feed (attacks on you, conquests)",
 	"setting.string.wf@game-server": "Server Address",
 	"setting.string.wf@game-server.placeholder": "https://play.example.com",
 } as const;

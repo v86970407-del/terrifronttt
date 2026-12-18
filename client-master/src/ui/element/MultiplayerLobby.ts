@@ -11,6 +11,7 @@ import {packetRegistry} from "../../network/PacketManager";
 import europeMapPreview from "../../../resources/maps/Europe.png";
 import worldMapPreview from "../../../resources/maps/World.png";
 import whiteSeaMapPreview from "../../../resources/maps/attached-image-palette.png";
+import veldaraMapPreview from "../../../resources/maps/veldara-preview.png";
 
 //@module ui
 
@@ -165,7 +166,8 @@ const mapArtLoading = new Set<string>();
 const bundledMapArt: Record<string, string> = {
 	europe: europeMapPreview,
 	world: worldMapPreview,
-	"white sea": whiteSeaMapPreview
+	"white sea": whiteSeaMapPreview,
+	veldara: veldaraMapPreview
 };
 
 function mapArtCandidates(map: string): string[] {

@@ -4,6 +4,7 @@ import {gameInitRegistry} from "../game/Game";
 import {EventHandlerRegistry} from "../event/EventHandlerRegistry";
 import {GameGLContext} from "./GameGLContext";
 import {SortedArray} from "../util/SortedArray";
+import {getSetting} from "../util/settings/UserSettingManager";
 
 //@module renderer
 
@@ -16,6 +17,8 @@ export class GameRenderer {
 	private readonly canvas: HTMLCanvasElement;
 	private readonly context: GameGLContext;
 	private layers: SortedArray<RendererLayer> = new SortedArray();
+	private lastFrameTime = 0;
+	private frames = 0;
 
 	constructor() {
 		this.canvas = document.createElement("canvas");
@@ -65,11 +68,23 @@ export class GameRenderer {
 	/**
 	 * Tick layers and render them to the canvas.
 	 */
-	private doRenderTick(): void {
+	private doRenderTick(time: number = performance.now()): void {
+		requestAnimationFrame(next => this.doRenderTick(next));
+		const limit = getSetting("fps-limit");
+		// The 2ms of slack keeps a 60 FPS cap from skipping every other frame on 60 Hz displays
+		if (limit > 0 && time - this.lastFrameTime < 1000 / limit - 2) return;
+		this.lastFrameTime = time;
+		this.frames++;
 		this.layers.forEach(layer => {
 			layer.render(this.context);
 		});
-		requestAnimationFrame(() => this.doRenderTick());
+	}
+
+	/**
+	 * @returns The number of frames rendered so far (used for the FPS counter).
+	 */
+	getFrameCount(): number {
+		return this.frames;
 	}
 
 	resize(this: void, width: number, height: number): void {

@@ -4,6 +4,9 @@ import {gameMap, isPlaying} from "../../game/GameData";
 import {territoryRenderer} from "../layer/TerritoryRenderer";
 import {borderManager} from "../../game/BorderManager";
 
+/** The territory palette has two layers: inner colors and border colors (starting at this index). */
+export const PALETTE_BORDER = 65536;
+
 /**
  * When a player claims a tile, three types of updates are required:
  * 1. The tile can become a border tile of the player's territory.
@@ -13,7 +16,6 @@ import {borderManager} from "../../game/BorderManager";
 export class TerritoryRenderingManager {
 	tiles: number[] = [];
 	updates: number[] = [];
-
 	/**
 	 * Clear the tiles at the given indices.
 	 * @param tiles the tiles to clear
@@ -47,7 +49,7 @@ export class TerritoryRenderingManager {
 	paintBorderTiles(tiles: number[], player: number): void {
 		for (const tile of tiles) {
 			this.tiles.push(tile);
-			this.updates.push(65536 + player);
+			this.updates.push(PALETTE_BORDER + player);
 		}
 	}
 
@@ -61,7 +63,7 @@ export class TerritoryRenderingManager {
 			const owner = territoryManager.getOwner(i);
 			if (owner !== territoryManager.OWNER_NONE && owner !== territoryManager.OWNER_NONE - 1) {
 				this.tiles.push(i);
-				this.updates.push(borderManager.getBorderTiles(owner).has(i) ? 65536 + owner : owner);
+				this.updates.push(borderManager.getBorderTiles(owner).has(i) ? PALETTE_BORDER + owner : owner);
 			}
 		}
 	}

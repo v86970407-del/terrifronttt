@@ -12,8 +12,12 @@ import {gameLoadFailRegistry, tryStartGame} from "../../game/GameLoader";
 import {closeMultiplayerLobby, openMultiplayerLobby} from "./MultiplayerLobby";
 import buttonSoundUrl from "../../../resources/assets/button-sound.ogg";
 import backgroundMusicUrl from "../../../resources/assets/Wintry by Matthew C. Wright.mp3";
-import {getCountryFlagURL} from "../../util/CountryFlag";
+import {getCountryFlagURL, getFlagName, loadFlagCatalog} from "../../util/flags/CountryFlags";
+import {filterFlags, pickRandomFlag, type FlagOption} from "../../util/flags/FlagCatalog";
 import {getServerDisplayName, initServerBrowser} from "./ServerBrowser";
+import {gameQuitRegistry, gameStartRegistry} from "../../game/Game";
+import {gameStage, gameVersion} from "../../util/GameVersion";
+import {clientHash} from "../../util/Constants";
 
 //@module ui
 
@@ -26,9 +30,35 @@ backgroundMusic.loop = true;
 backgroundMusic.preload = "auto";
 let isMainMenuVisible = false;
 let isLobbyActive = false;
+let isGameActive = false;
+
+/** Music plays in the main menu, and during a game only if the player turned that on. */
+function shouldPlayMusic(): boolean {
+	if (!getSetting("music-enabled")) return false;
+	if (isGameActive) return getSetting("music-in-game");
+	return isMainMenuVisible && !isLobbyActive;
+}
+
+registerSettingListener("music-volume", volume => backgroundMusic.volume = Math.max(0, Math.min(1, volume / 100)));
+registerSettingListener("sfx-volume", volume => buttonSound.volume = Math.max(0, Math.min(1, volume / 100)));
+// Setting listeners run before the new value is stored, so look at the setting one tick later
+registerSettingListener("music-enabled", () => queueMicrotask(playBackgroundMusic));
+registerSettingListener("music-in-game", () => queueMicrotask(playBackgroundMusic));
+gameStartRegistry.register(() => {
+	isGameActive = true;
+	playBackgroundMusic();
+});
+gameQuitRegistry.register(() => {
+	isGameActive = false;
+	playBackgroundMusic();
+});
 
 function playBackgroundMusic(): void {
-	if (!isMainMenuVisible || isLobbyActive || !backgroundMusic.paused) return;
+	if (!shouldPlayMusic()) {
+		if (!backgroundMusic.paused) backgroundMusic.pause();
+		return;
+	}
+	if (!backgroundMusic.paused) return;
 	void backgroundMusic.play().catch(error => {
 		if (isMainMenuVisible && !isLobbyActive) console.warn("Failed to play homepage background music.", error);
 	});
@@ -40,13 +70,12 @@ getUIElement("MainMenu").showListeners.register(() => {
 });
 getUIElement("MainMenu").hideListeners.register(() => {
 	isMainMenuVisible = false;
-	backgroundMusic.pause();
+	playBackgroundMusic();
 });
 
 document.addEventListener("lobby-scene-change", () => {
 	isLobbyActive = document.documentElement.classList.contains("lobby-active");
-	if (isLobbyActive) backgroundMusic.pause();
-	else playBackgroundMusic();
+	playBackgroundMusic();
 });
 
 document.addEventListener("pointerdown", playBackgroundMusic, true);
@@ -57,7 +86,7 @@ document.addEventListener("keydown", event => {
 function playButtonSound(event: Event): void {
 	if (!(event.target instanceof Element)) return;
 	const button = event.target.closest("button");
-	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel"))) return;
+	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel") && !button.closest("#GameSettings"))) return;
 	buttonSound.currentTime = 0;
 	void buttonSound.play().catch(error => console.warn("Failed to play homepage button sound.", error));
 }
@@ -68,6 +97,21 @@ document.addEventListener("keydown", event => {
 		playButtonSound(event);
 	}
 }, true);
+
+/** Version label in the bottom left corner. The tooltip also names the exact build, which helps with bug reports. */
+const homeMenuVersion = document.getElementById("homeMenuVersion");
+if (homeMenuVersion) {
+	homeMenuVersion.textContent = `v${gameVersion} ${gameStage}`;
+	homeMenuVersion.title = `TerriFront ${gameVersion} (${gameStage.toLowerCase()})${clientHash ? ` - build ${clientHash}` : ""}`;
+}
+
+/**
+ * "UI Large" / "UI Small" (Settings > Interface). Only the home page reacts: base.css scales #MainMenuContainer
+ * when <html data-home-ui="large"> is set, the in-game UI never looks at this attribute.
+ */
+registerSettingListener("home-ui-size", size => {
+	document.documentElement.dataset["homeUi"] = size === 1 ? "large" : "small";
+});
 
 const homeScreenLogo = document.getElementById("homeScreenLogo");
 if (!(homeScreenLogo instanceof HTMLImageElement)) {
@@ -145,10 +189,8 @@ function hideThemePicker() {
 	homeMenuCenter.classList.remove("home-menu-theme-picker-active");
 }
 
-type CountryFlagOption = {slug: string, name: string};
-let countryFlags: CountryFlagOption[] = [];
-let countryFlagsLoaded = false;
-let countryFlagsFailed = false;
+let countryFlags: FlagOption[] = [];
+let flagCatalogState: "loading" | "ready" | "failed" = "loading";
 
 function updateCountryFlagButton(slug: string): void {
 	const flagUrl = getCountryFlagURL(slug);
@@ -156,7 +198,7 @@ function updateCountryFlagButton(slug: string): void {
 	countryFlagButtonText.hidden = Boolean(flagUrl);
 	if (flagUrl) {
 		countryFlagButtonPreview.src = flagUrl;
-		countryFlagButtonPreview.alt = `${countryFlags.find(flag => flag.slug === slug)?.name ?? "Selected"} flag`;
+		countryFlagButtonPreview.alt = `${getFlagName(slug) ?? "Selected"} flag`;
 	} else {
 		countryFlagButtonPreview.removeAttribute("src");
 		countryFlagButtonPreview.alt = "";
@@ -170,46 +212,71 @@ function selectCountryFlag(slug: string): void {
 	hideFlagPicker();
 }
 
+function flagActionButton(label: string, onClick: () => void): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = "home-menu-flag-action";
+	button.textContent = label;
+	button.addEventListener("click", onClick);
+	return button;
+}
+
+function flagStatus(text: string): HTMLParagraphElement {
+	const status = document.createElement("p");
+	status.className = "home-menu-flag-status";
+	status.textContent = text;
+	return status;
+}
+
 function renderFlagCatalog(): void {
 	homeMenuFlagCatalog.replaceChildren();
-	if (!countryFlagsLoaded) {
-		const status = document.createElement("p");
-		status.className = "home-menu-flag-status";
-		status.textContent = countryFlagsFailed
-			? "Could not load flags. Please try again later."
-			: "Loading flags...";
-		homeMenuFlagCatalog.appendChild(status);
+	if (flagCatalogState === "loading") {
+		homeMenuFlagCatalog.appendChild(flagStatus("Loading flags..."));
+		return;
+	}
+	if (flagCatalogState === "failed") {
+		homeMenuFlagCatalog.append(
+			flagStatus("Could not load flags. Check your connection and try again."),
+			flagActionButton("Try again", () => {
+				startFlagCatalogLoad();
+				renderFlagCatalog();
+			})
+		);
 		return;
 	}
 
-	const noFlag = document.createElement("button");
-	noFlag.type = "button";
-	noFlag.className = "home-menu-flag-card home-menu-flag-card-none";
-	noFlag.textContent = "No flag";
+	const actions = document.createElement("div");
+	actions.className = "home-menu-flag-actions";
+	const noFlag = flagActionButton("No flag", () => selectCountryFlag(""));
 	noFlag.setAttribute("aria-pressed", String(getSetting("country-flag-none")));
-	noFlag.addEventListener("click", () => selectCountryFlag(""));
-	homeMenuFlagCatalog.appendChild(noFlag);
+	actions.append(noFlag, flagActionButton("Random flag", () => selectCountryFlag(pickRandomFlag(countryFlags)?.slug ?? "")));
+	homeMenuFlagCatalog.appendChild(actions);
 
 	const search = document.createElement("input");
 	search.type = "search";
 	search.className = "home-menu-flag-search";
 	search.placeholder = "Search flags";
 	search.setAttribute("aria-label", "Search flags");
+	search.autocomplete = "off";
 	homeMenuFlagCatalog.appendChild(search);
 
-	const cards: {element: HTMLButtonElement, name: string}[] = [];
+	const selected = getSetting("country-flag");
+	const cards = new Map<string, HTMLButtonElement>();
 	for (const flag of countryFlags) {
 		const card = document.createElement("button");
 		card.type = "button";
 		card.className = "home-menu-flag-card";
 		card.setAttribute("aria-label", flag.name);
-		card.setAttribute("aria-pressed", String(getSetting("country-flag") === flag.slug));
+		card.setAttribute("aria-pressed", String(selected === flag.slug));
 
 		const image = document.createElement("img");
 		image.className = "home-menu-flag-image";
-		image.src = getCountryFlagURL(flag.slug)!;
+		image.src = getCountryFlagURL(flag.slug) ?? "";
 		image.alt = "";
+		image.loading = "lazy"; // there are over 200 flags, only the visible ones need to load
+		image.decoding = "async";
 		image.draggable = false;
+		image.addEventListener("error", () => image.classList.add("home-menu-flag-image-missing"));
 
 		const name = document.createElement("span");
 		name.className = "home-menu-flag-name";
@@ -217,23 +284,25 @@ function renderFlagCatalog(): void {
 		card.append(image, name);
 		card.addEventListener("click", () => selectCountryFlag(flag.slug));
 		homeMenuFlagCatalog.appendChild(card);
-		cards.push({element: card, name: flag.name.toLocaleLowerCase()});
+		cards.set(flag.slug, card);
 	}
 
-	const noResults = document.createElement("p");
-	noResults.className = "home-menu-flag-status";
-	noResults.textContent = "No matching flags.";
+	const noResults = flagStatus("No matching flags.");
 	noResults.hidden = true;
 	homeMenuFlagCatalog.appendChild(noResults);
+
+	let matches = countryFlags;
 	search.addEventListener("input", () => {
-		const query = search.value.trim().toLocaleLowerCase();
-		let visibleCount = 0;
-		for (const card of cards) {
-			card.element.hidden = !card.name.includes(query);
-			if (!card.element.hidden) visibleCount++;
-		}
-		noResults.hidden = visibleCount > 0;
+		matches = filterFlags(countryFlags, search.value);
+		const visible = new Set(matches.map(flag => flag.slug));
+		for (const [slug, card] of cards) card.hidden = !visible.has(slug);
+		noResults.hidden = matches.length > 0;
 	});
+	search.addEventListener("keydown", event => {
+		if (event.key === "Enter" && matches[0] && search.value.trim()) selectCountryFlag(matches[0].slug);
+	});
+
+	cards.get(selected)?.scrollIntoView({block: "nearest"});
 }
 
 /** Shows which server is currently selected in the Servers tab. */
@@ -293,49 +362,32 @@ function hideFlagPicker(): void {
 
 const playerNameValidationExp: RegExp = /^[a-zA-Z0-9\u00A0-\u00FF\u0100-\u024F\u1E00-\u1EFF\-_. ({)}<>]*$/;
 
-async function loadCountryFlags(): Promise<void> {
-	try {
-		const response = await fetch("https://r74n.com/pixelflags/");
-		if (!response.ok) throw new Error(`PixelFlags returned HTTP ${response.status}`);
-		const page = new DOMParser().parseFromString(await response.text(), "text/html");
-		const countryHeading = page.querySelector("#country");
-		let countryTable = countryHeading?.nextElementSibling ?? null;
-		while (countryTable && countryTable.tagName !== "TABLE" && !/^H[1-6]$/.test(countryTable.tagName)) {
-			countryTable = countryTable.nextElementSibling;
+/**
+ * Loads the flag catalog. A player without a saved choice gets a random flag (unless they picked "No flag").
+ */
+function startFlagCatalogLoad(): void {
+	flagCatalogState = "loading";
+	loadFlagCatalog().then(flags => {
+		countryFlags = flags;
+		flagCatalogState = "ready";
+		const saved = getSetting("country-flag");
+		if (!getSetting("country-flag-none") && !flags.some(flag => flag.slug === saved)) {
+			const random = pickRandomFlag(flags);
+			if (random) getSettingObject("country-flag").set(random.slug).save();
 		}
-		const rows = countryTable?.tagName === "TABLE"
-			? countryTable.querySelectorAll<HTMLTableRowElement>("tr[id]")
-			: [];
-		if (rows.length === 0) throw new Error("PixelFlags country list was not found");
-
-		for (const row of rows) {
-			const slug = row.id;
-			const name = row.querySelector("td:nth-child(2)")?.textContent?.trim();
-			if (!getCountryFlagURL(slug) || !name) continue;
-			countryFlags.push({slug, name});
-		}
-		countryFlags.sort((a, b) => a.name.localeCompare(b.name));
-		const savedFlag = getSetting("country-flag");
-		if (!getSetting("country-flag-none") && !countryFlags.some(flag => flag.slug === savedFlag)) {
-			const randomFlag = countryFlags[Math.floor(Math.random() * countryFlags.length)];
-			if (randomFlag) {
-				getSettingObject("country-flag").set(randomFlag.slug).save();
-			}
-		}
-		countryFlagsLoaded = true;
-		updateCountryFlagButton(getSetting("country-flag"));
+		updateCountryFlagButton(getSetting("country-flag-none") ? "" : getSetting("country-flag"));
+	}).catch((error: unknown) => {
+		flagCatalogState = "failed";
+		console.error("Failed to load the country flag list.", error);
+	}).finally(() => {
 		if (!homeMenuFlagView.hidden) renderFlagCatalog();
-	} catch (error) {
-		countryFlagsFailed = true;
-		console.error("Failed to load country flags from PixelFlags.", error);
-		if (!homeMenuFlagView.hidden) renderFlagCatalog();
-	}
+	});
 }
 
-void loadCountryFlags();
+startFlagCatalogLoad();
 updateCountryFlagButton(getSetting("country-flag-none") ? "" : getSetting("country-flag"));
 
-registerClickListener("btnOpenSettings", () => showUIElement("SettingsPanel"));
+registerClickListener("btnOpenSettings", () => showUIElement("GameSettings"));
 registerClickListener("btnShowThemes", showThemePicker);
 registerClickListener("btnBackFromThemes", hideThemePicker);
 registerClickListener(btnShowFlags, showFlagPicker);

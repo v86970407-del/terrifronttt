@@ -6,6 +6,7 @@ import {attackActionHandler} from "./AttackActionHandler";
 import {gameMap} from "../GameData";
 import {TerritoryTransaction} from "../transaction/TerritoryTransaction";
 import {borderManager} from "../BorderManager";
+import {notifyGame} from "../GameNotifications";
 
 /**
  * This is the max amount of ticks it can take to conquer a tile.
@@ -26,6 +27,7 @@ export class AttackExecutor {
 	private readonly tileQueue: number[][];
 	private queueSlot: number = 0;
 	private scheduledTiles: number = 0;
+	private captured: number = 0;
 	private speedFactor: number;
 
 	/**
@@ -43,6 +45,13 @@ export class AttackExecutor {
 		this.tileQueue = new Array(MAX_ATTACK_SCHEDULE).fill(null).map(() => []);
 		this.orderTiles(borderTiles);
 		this.speedFactor = this.calculateSpeedFactor();
+	}
+
+	/**
+	 * @returns The number of tiles this attack has conquered so far.
+	 */
+	getCaptured(): number {
+		return this.captured;
 	}
 
 	/**
@@ -100,7 +109,9 @@ export class AttackExecutor {
 
 		this.transaction.apply();
 
+		this.captured += conquered;
 		if (this.target) this.target.removeTroops(conquered * defenseCost);
+		if (conquered > 0 && this.target && !this.target.isAlive()) notifyGame({type: "conquered", conqueror: this.player, victim: this.target});
 
 		if (this.scheduledTiles <= 0 || this.troops < attackCost) return false;
 

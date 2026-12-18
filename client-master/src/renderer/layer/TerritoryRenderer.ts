@@ -9,6 +9,7 @@ import {registerTransactionExecutor} from "../../game/transaction/TransactionExe
 import {TerritoryTransaction} from "../../game/transaction/TerritoryTransaction";
 import {gameRenderer, rendererContextGameplay, renderingContextInit} from "../GameRenderer";
 import {playerManager} from "../../game/player/PlayerManager";
+import {PALETTE_BORDER} from "../manager/TerritoryRenderingManager";
 import {mapGridLookupVertexShader, territoryRenderingFragmentShader} from "../shader/ShaderManager";
 
 //@module renderer
@@ -20,6 +21,8 @@ import {mapGridLookupVertexShader, territoryRenderingFragmentShader} from "../sh
  */
 class TerritoryRenderer extends CachedLayer {
 	readonly manager: TerritoryRenderingManager = new TerritoryRenderingManager();
+	/** Fill opacity multiplier from the territory opacity setting (borders are not affected). */
+	opacity = 1;
 	private program: WebGLProgram;
 	private vao: WebGLVertexArrayObject;
 	private uniforms: WebGLUniforms<"size" | "palette_data">;
@@ -52,12 +55,13 @@ class TerritoryRenderer extends CachedLayer {
 			colors[player.id * 4] = territoryColor.r;
 			colors[player.id * 4 + 1] = territoryColor.g;
 			colors[player.id * 4 + 2] = territoryColor.b;
-			colors[player.id * 4 + 3] = territoryColor.a * 255;
-			colors[65536 * 4 + player.id * 4] = borderColor.r;
-			colors[65536 * 4 + player.id * 4 + 1] = borderColor.g;
-			colors[65536 * 4 + player.id * 4 + 2] = borderColor.b;
-			colors[65536 * 4 + player.id * 4 + 3] = borderColor.a * 255;
+			colors[player.id * 4 + 3] = territoryColor.a * 255 * this.opacity;
+			colors[PALETTE_BORDER * 4 + player.id * 4] = borderColor.r;
+			colors[PALETTE_BORDER * 4 + player.id * 4 + 1] = borderColor.g;
+			colors[PALETTE_BORDER * 4 + player.id * 4 + 2] = borderColor.b;
+			colors[PALETTE_BORDER * 4 + player.id * 4 + 3] = borderColor.a * 255;
 		}
+		if (this.palette) this.context.deleteTexture(this.palette);
 		this.palette = this.context.createTexture(256, 512, colors, {internalFormat: WebGL2RenderingContext.RGBA, format: WebGL2RenderingContext.RGBA});
 	}
 
@@ -102,6 +106,10 @@ mapTransformHandler.move.register(territoryRenderer.onMapMove);
 renderingContextInit.register(id => id === rendererContextGameplay && gameRenderer.registerLayer(territoryRenderer, 10));
 
 registerSettingListener("theme", territoryRenderer.manager.forceRepaint.bind(territoryRenderer.manager));
+registerSettingListener("territory-opacity", value => {
+	territoryRenderer.opacity = Math.max(0.1, Math.min(1, value / 100));
+	territoryRenderer.manager.forceRepaint(getSetting("theme"));
+});
 window.addEventListener("menu-theme-change", () => territoryRenderer.manager.forceRepaint(getSetting("theme")));
 
 registerTransactionExecutor(TerritoryTransaction, function (this: TerritoryTransaction) {

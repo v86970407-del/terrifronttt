@@ -412,6 +412,39 @@ html[data-disable-custom-cursor="true"] * {
 	white-space: normal;
 }
 
+#MainMenuContainer .home-menu-flag-actions {
+	grid-column: 1 / -1;
+	display: flex;
+	gap: 12px;
+}
+
+#MainMenuContainer .home-menu-flag-action {
+	flex: 1 1 0;
+	min-height: 30px;
+	padding: 4px 8px;
+	border: 0;
+	background: transparent;
+	color: var(--menu-ink);
+	font: inherit;
+	font-size: 12px;
+	cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+}
+
+#MainMenuContainer .home-menu-flag-action[aria-pressed="true"],
+#MainMenuContainer .home-menu-flag-action:hover {
+	color: var(--menu-play-hover);
+}
+
+#MainMenuContainer .home-menu-flag-action:focus-visible {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+}
+
+/* a flag whose image failed to load keeps its place in the grid, just without the picture */
+#MainMenuContainer .home-menu-flag-image-missing {
+	visibility: hidden;
+}
+
 #MainMenuContainer .home-menu-flag-status {
 	grid-column: 1 / -1;
 	margin: 12px 4px;
@@ -575,6 +608,67 @@ html[data-disable-custom-cursor="true"] * {
 	bottom: 16px;
 	display: flex;
 	justify-content: center;
+}
+
+/* Version label (bottom left): small and quiet, text and tooltip are filled in by MainMenu.ts */
+
+#MainMenuContainer .home-menu-version {
+	position: absolute;
+	left: 16px;
+	bottom: 16px;
+	z-index: 2;
+	margin: 0;
+	color: var(--menu-hint);
+	font-size: 12px;
+	line-height: 16px;
+	letter-spacing: 0.04em;
+	text-shadow: 1px 1px 0 var(--menu-outline);
+	cursor: default;
+	user-select: none;
+	white-space: nowrap;
+}
+
+/*
+ * "UI Large" (Settings > Interface > Home screen). MainMenu.ts puts data-home-ui="large" on <html>.
+ * Only the home page is scaled: every rule is anchored at #MainMenuContainer, so the in-game UI and the settings
+ * window are not touched. `zoom` scales the whole element (sizes, offsets, text) in one go. The scale steps down on
+ * small screens so the bigger menu still fits, and UI Large has no effect on very small ones.
+ */
+
+html[data-home-ui="large"] {
+	--home-ui-scale: 1.4;
+}
+
+@media screen and (max-width: 900px), screen and (max-height: 760px) {
+	html[data-home-ui="large"] {
+		--home-ui-scale: 1.25;
+	}
+}
+
+@media screen and (max-width: 640px), screen and (max-height: 600px) {
+	html[data-home-ui="large"] {
+		--home-ui-scale: 1.12;
+	}
+}
+
+@media screen and (max-width: 440px), screen and (max-height: 500px) {
+	html[data-home-ui="large"] {
+		--home-ui-scale: 1;
+	}
+}
+
+html[data-home-ui="large"] #MainMenuContainer .home-menu-center,
+html[data-home-ui="large"] #MainMenuContainer .home-menu-theme-toggle,
+html[data-home-ui="large"] #MainMenuContainer .home-menu-settings-button,
+html[data-home-ui="large"] #MainMenuContainer .home-menu-flag-button,
+html[data-home-ui="large"] #MainMenuContainer .home-menu-footer,
+html[data-home-ui="large"] #MainMenuContainer .home-menu-version {
+	zoom: var(--home-ui-scale);
+}
+
+/* the logo is sized from the screen height, so it gets its own bigger formula instead of zoom */
+html[data-home-ui="large"] #MainMenuContainer .home-menu-logo {
+	--logo-size: clamp(64px, calc(50vh - 200px), 240px);
 }
 
 /* Frame: dark outline + stepped corners + drop shadow, drawn with filter so they follow the notched shape and the title */
@@ -2007,6 +2101,514 @@ input:checked + .slider {
 	/* keep the settings / quit buttons clear of the attack bar */
 	.hud-buttons {
 		bottom: 90px;
+	}
+}
+
+/*
+ * Game feed (bottom left): Minecraft-style chat box driven by GameFeed.ts.
+ * Every line has its own dark strip, lines slide in at the bottom and fade out at the top.
+ * The box never takes clicks (the map below stays interactive) and sits above the attack bar.
+ * Colours are fixed on purpose: the strip is dark in every theme, so the text colours stay readable.
+ */
+
+.game-feed {
+	position: absolute;
+	left: 12px;
+	bottom: 84px;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	width: min(460px, calc(100vw - 24px));
+	pointer-events: none;
+	user-select: none;
+	-webkit-user-select: none;
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 12px;
+	line-height: 16px;
+}
+
+.game-feed .feed-line {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	padding: 3px 6px 2px 6px;
+	background: rgba(0, 0, 0, 0.5);
+	color: #ffffff;
+	overflow-wrap: anywhere;
+	text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+	animation: feed-in 160ms steps(4, end);
+	transition: opacity 0.9s linear;
+}
+
+.game-feed .feed-line-out {
+	opacity: 0;
+}
+
+.game-feed .feed-text {
+	min-width: 0;
+}
+
+.game-feed .feed-arrows {
+	letter-spacing: 0;
+}
+
+.game-feed .feed-seg[data-tone="danger"] { color: #ff5555; }
+.game-feed .feed-seg[data-tone="success"] { color: #55ff55; }
+.game-feed .feed-seg[data-tone="gold"] { color: #ffaa00; }
+.game-feed .feed-seg[data-tone="info"] { color: #55ffff; }
+.game-feed .feed-seg[data-tone="muted"] { color: #aaaaaa; }
+
+/* plain attack / info lines read as light grey text unless a segment sets its own colour */
+.game-feed .feed-line[data-tone="muted"] .feed-seg:not([style]):not([data-tone]) { color: #cfcfcf; }
+
+@keyframes feed-in {
+	from {
+		opacity: 0;
+		transform: translateX(-14px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media screen and (max-width: 760px) {
+	.game-feed {
+		bottom: 92px;
+		font-size: 8px;
+		line-height: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.game-feed .feed-line {
+		animation: none;
+	}
+}
+
+/*
+ * In-game settings window (GameSettings.ts) and its gear button in the HUD.
+ * Pixel-art look: a three-tone frame with stepped corners (one "pixel" = 3 screen pixels).
+ * The frame colours are not fixed: they come from the --menu-bezel tokens of the active theme (and its light/dark
+ * mode), the same tokens the home menu frame uses, so the window re-colours itself whenever the theme changes.
+ */
+
+:root {
+	--gs-gear: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2216%22%20height%3D%2216%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%227%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%226%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%227%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%229%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%227%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2212%22%20y%3D%222%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%227%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2211%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2212%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2213%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%226%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%227%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%229%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2211%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2212%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2213%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%227%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%228%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%229%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2210%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2211%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2212%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2211%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2212%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2214%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%220%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%221%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%222%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2211%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2212%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2213%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2214%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2215%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%220%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%221%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%222%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%2210%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2211%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2213%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2214%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2215%22%20y%3D%228%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%221%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%225%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%2210%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2211%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2214%22%20y%3D%229%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%223%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%224%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%225%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%226%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%227%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%229%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2210%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%222%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23dfe8e8%22/%3E%3Crect%20x%3D%223%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%224%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%225%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%226%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%227%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%228%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%229%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2211%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%222%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%223%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%224%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%225%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%226%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%227%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%228%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%229%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2213%22%20y%3D%2212%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%223%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%224%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%23bfcaca%22/%3E%3Crect%20x%3D%227%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%228%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2211%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2213%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%226%22%20y%3D%2214%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%227%22%20y%3D%2214%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%228%22%20y%3D%2214%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%229%22%20y%3D%2214%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%227%22%20y%3D%2215%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%228%22%20y%3D%2215%22%20width%3D%221%22%20height%3D%221%22%20fill%3D%22%237f8f90%22/%3E%3Crect%20x%3D%227%22%20y%3D%227%22%20width%3D%222%22%20height%3D%222%22%20fill%3D%22%237f8f90%22/%3E%3C/svg%3E");
+}
+
+.hud-gear {
+	position: relative;
+	box-sizing: border-box;
+	width: 64px;
+	height: 64px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	pointer-events: auto;
+}
+
+/* just the gear, drawn at 4x its pixel size with a dark outline so it stays visible on any map colour */
+.hud-gear::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: var(--gs-gear) center / 64px 64px no-repeat;
+	image-rendering: pixelated;
+	filter: drop-shadow(3px 0 0 #11141f) drop-shadow(-3px 0 0 #11141f) drop-shadow(0 3px 0 #11141f) drop-shadow(0 -3px 0 #11141f);
+}
+
+.hud-gear:hover::after,
+.hud-gear:focus-visible::after {
+	filter: brightness(1.2) drop-shadow(3px 0 0 #11141f) drop-shadow(-3px 0 0 #11141f) drop-shadow(0 3px 0 #11141f) drop-shadow(0 -3px 0 #11141f);
+}
+
+.hud-gear:focus-visible {
+	outline: none;
+}
+
+.hud-gear:active {
+	transform: translateY(1px);
+}
+
+.hud-fps {
+	align-self: center;
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 12px;
+	color: #ffffff;
+	text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+	background: rgba(0, 0, 0, 0.45);
+	padding: 4px 6px 2px;
+	pointer-events: none;
+}
+
+.gs-dialog {
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	width: fit-content;
+	height: fit-content;
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: #ffffff;
+	max-width: none;
+	max-height: none;
+	overflow: visible;
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 16px;
+	line-height: 20px;
+}
+
+.gs-dialog::backdrop {
+	background: rgba(5, 8, 16, 0.45);
+}
+
+.gs-frame {
+	--gs-edge-light: var(--menu-bezel-light);
+	--gs-edge: var(--menu-bezel);
+	--gs-edge-dark: var(--menu-bezel-dark);
+	--gs-fill: color-mix(in srgb, var(--menu-bezel-dark) 28%, #0b0e16);
+
+	position: relative;
+	box-sizing: border-box;
+	width: min(520px, calc(100vw - 24px));
+	max-height: calc(100vh - 72px);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 14px 8px 6px;
+	border: 12px solid transparent;
+	isolation: isolate;
+}
+
+/* The frame art sits behind the content. Stepped corners come from the clip-path, the three tones from inset shadows. */
+.gs-frame::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
+	z-index: -1;
+	pointer-events: none;
+	background: var(--gs-fill);
+	box-shadow:
+		inset 0 0 0 3px var(--gs-edge-light),
+		inset 0 0 0 6px var(--gs-edge),
+		inset 0 0 0 9px var(--gs-edge-dark);
+	clip-path: polygon(
+		6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+		100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+		6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px),
+		0 6px, 3px 6px, 3px 3px, 6px 3px
+	);
+}
+
+.gs-frame .gs-title {
+	color: #ffffff;
+	position: absolute;
+	top: -34px;
+	left: 50%;
+	transform: translateX(-50%);
+	margin: 0;
+	padding: 4px 10px 0;
+	font: inherit;
+	font-size: 24px;
+	line-height: 28px;
+	font-weight: normal;
+	background: var(--gs-fill);
+	text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+	white-space: nowrap;
+}
+
+.gs-close {
+	position: absolute;
+	top: -6px;
+	right: -2px;
+	width: 24px;
+	height: 24px;
+	padding: 4px 0 0;
+	border: 0;
+	background: none;
+	color: #8b90a3;
+	font: inherit;
+	cursor: pointer;
+}
+
+.gs-close:hover,
+.gs-close:focus-visible {
+	color: #ffffff;
+}
+
+.gs-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.gs-btn {
+	display: block;
+	box-sizing: border-box;
+	height: 30px;
+	padding: 5px 8px 0;
+	border: 0;
+	border-radius: 3px;
+	color: #ffffff;
+	font: inherit;
+	text-align: center;
+	text-decoration: none;
+	text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+	box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28);
+	cursor: pointer;
+}
+
+.gs-btn[hidden] {
+	display: none;
+}
+
+.gs-btn:hover {
+	filter: brightness(1.12);
+}
+
+.gs-btn-red { background: #c64343; }
+.gs-btn-grey { background: #3b3d47; }
+.gs-btn-blue { background: #4c63d2; }
+.gs-btn.gs-armed { background: #e23b3b; animation: gs-pulse 600ms steps(2, end) infinite; }
+.gs-wide { width: 100%; margin-top: 8px; }
+
+@keyframes gs-pulse {
+	50% { filter: brightness(1.25); }
+}
+
+.gs-rule {
+	width: 100%;
+	height: 1px;
+	margin: 0;
+	border: 0;
+	background: rgba(255, 255, 255, 0.12);
+}
+
+.gs-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 2px;
+}
+
+.gs-tab {
+	height: 26px;
+	padding: 5px 5px 0;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	color: #ffffff;
+	font: inherit;
+	cursor: pointer;
+}
+
+.gs-tab:hover { background: rgba(255, 255, 255, 0.08); }
+.gs-tab[aria-selected="true"] { background: #2d5f93; }
+
+.gs-pages,
+.gs-help {
+	min-height: 0;
+	max-height: min(52vh, 440px);
+	overflow-y: auto;
+	padding: 0 6px 8px 2px;
+	scrollbar-width: thin;
+	scrollbar-color: #3b3d47 transparent;
+}
+
+.gs-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 32px;
+	color: #d6dae6;
+}
+
+.gs-label { padding-top: 3px; }
+
+.gs-section {
+	margin: 8px 0 2px;
+	color: #8b90a3;
+}
+
+.gs-note {
+	margin: 4px 0 6px;
+	color: #aeb3c4;
+	line-height: 22px;
+}
+
+.gs-help-heading {
+	margin-top: 10px;
+	color: #ffffff;
+}
+
+.gs-presets {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 6px;
+	margin-bottom: 8px;
+}
+
+.gs-preset {
+	height: 26px;
+	padding: 5px 8px 0;
+	border: 0;
+	border-radius: 3px;
+	background: none;
+	color: #ffffff;
+	font: inherit;
+	cursor: pointer;
+}
+
+.gs-preset:hover { background: rgba(255, 255, 255, 0.08); }
+.gs-preset[aria-pressed="true"] { background: #2d5f93; }
+
+.gs-cycle {
+	min-width: 104px;
+	height: 26px;
+	padding: 5px 8px 0;
+	border: 0;
+	border-radius: 3px;
+	background: #3b3d47;
+	color: #ffffff;
+	font: inherit;
+	text-align: center;
+	cursor: pointer;
+}
+
+.gs-cycle[data-on="true"] { background: #2d6fa3; }
+.gs-cycle:hover { filter: brightness(1.15); }
+
+.gs-check {
+	flex: none;
+	position: relative;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 2px;
+	background: #2a2d38;
+	box-shadow: inset 0 0 0 2px #3d4150;
+	cursor: pointer;
+}
+
+.gs-check[aria-checked="true"] {
+	background: #2d6fa3;
+	box-shadow: inset 0 0 0 2px #7fb7e6;
+}
+
+.gs-check[aria-checked="true"]::after {
+	content: "";
+	position: absolute;
+	inset: 6px;
+	background: #ffffff;
+}
+
+.gs-check:hover { filter: brightness(1.2); }
+
+.gs-slider {
+	flex: none;
+	width: 170px;
+	height: 14px;
+	margin: 0;
+	-webkit-appearance: none;
+	appearance: none;
+	background: linear-gradient(to right, #2d6fa3 var(--fill, 50%), #2a2d38 var(--fill, 50%));
+	border-radius: 2px;
+	cursor: pointer;
+}
+
+.gs-slider::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 10px;
+	height: 22px;
+	border: 0;
+	border-radius: 2px;
+	background: #e8ecf5;
+	box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.25);
+}
+
+.gs-slider::-moz-range-thumb {
+	width: 10px;
+	height: 22px;
+	border: 0;
+	border-radius: 2px;
+	background: #e8ecf5;
+}
+
+.gs-value {
+	flex: none;
+	width: 48px;
+	padding-top: 3px;
+	text-align: right;
+}
+
+.gs-dialog :focus-visible {
+	outline: 2px solid #ffffff;
+	outline-offset: 1px;
+}
+
+@media screen and (max-width: 560px) {
+	.hud-gear {
+		width: 48px;
+		height: 48px;
+	}
+
+	.hud-gear::after {
+		background-size: 48px 48px;
+	}
+
+	.gs-frame {
+		padding-top: 10px;
+	}
+
+	.gs-label {
+		font-size: 16px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.gs-btn.gs-armed { animation: none; }
+}
+
+/*
+ * Country flags drawn over the map by FlagOverlay.ts.
+ * One image per player, positioned with transform only; they fade in when loaded and out when off screen.
+ */
+
+.country-flag-layer {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.country-flag {
+	position: absolute;
+	left: 0;
+	top: 0;
+	max-width: none;
+	opacity: 0;
+	transition: opacity 180ms linear;
+	image-rendering: pixelated;
+	/* thin dark outline and soft shadow keep the flag readable on any territory colour */
+	outline: 1px solid rgba(0, 0, 0, 0.55);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+	will-change: transform;
+}
+
+.country-flag.is-visible {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.country-flag {
+		transition: none;
 	}
 }
 

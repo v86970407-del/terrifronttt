@@ -5,6 +5,7 @@ import {attackActionHandler} from "../attack/AttackActionHandler";
 import {playerManager} from "../player/PlayerManager";
 import {gameMap, gameMode} from "../GameData";
 import {TerritoryTransaction} from "../transaction/TerritoryTransaction";
+import {notifyGame} from "../GameNotifications";
 
 export class Boat {
 	private readonly MAX_SPEED = 0.75;
@@ -99,11 +100,14 @@ export class Boat {
 				const transaction = new TerritoryTransaction(this.owner, playerManager.getPlayer(target));
 				territoryManager.conquer(this.path[this.currentNode], this.owner.id, transaction);
 				transaction.apply();
+				if (target !== territoryManager.OWNER_NONE && !playerManager.getPlayer(target).isAlive()) {
+					notifyGame({type: "conquered", conqueror: this.owner, victim: playerManager.getPlayer(target)});
+				}
 
 				if (target === territoryManager.OWNER_NONE) {
 					attackActionHandler.attackUnclaimed(this.owner, this.troops, new Set([this.path[this.currentNode]]));
 				} else {
-					attackActionHandler.attackPlayer(this.owner, playerManager.getPlayer(target), this.troops, new Set([this.path[this.currentNode]]));
+					attackActionHandler.attackPlayer(this.owner, playerManager.getPlayer(target), this.troops, new Set([this.path[this.currentNode]]), false);
 				}
 			} else {
 				playerManager.getPlayer(this.owner.id).addTroops(this.troops);

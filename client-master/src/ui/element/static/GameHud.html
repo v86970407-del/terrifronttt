@@ -15,6 +15,8 @@
 		</div>
 	</aside>
 
+	<div id="gameFeed" class="game-feed ui-passive" role="log" aria-live="off" aria-label="Game feed"></div>
+
 	<aside id="resourcePanel" class="resource-panel ui-passive">
 		<div class="resource-frame">
 			<div class="resource-body">
@@ -55,9 +57,9 @@
 	</div>
 
 	<div class="anchor-bottom-right hud-buttons flex-row grid-gap-m ui-passive p-1_2">
+		<span id="hudFps" class="hud-fps" hidden></span>
 		<span id="gameClock" class="hud-clock">00:00:00</span>
-		<button id="openSettings" class="btn btn-circle btn-primary icon-m icon-settings"></button>
-		<button id="exitGame" class="btn btn-circle btn-danger icon-m icon-quit"></button>
+		<button id="openSettings" class="hud-gear" type="button" aria-label="Settings" title="Settings"></button>
 	</div>
 
 	<div id="selectorContainer" class="anchor-bottom-center ui-passive selector-container">

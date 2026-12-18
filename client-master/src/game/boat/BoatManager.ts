@@ -9,6 +9,8 @@ import {bordersTile} from "../../util/MathUtil";
 import {gameMap} from "../GameData";
 import {triggerDebugEvent} from "../../util/DebugData";
 import {gameInitRegistry} from "../Game";
+import {territoryManager} from "../TerritoryManager";
+import {notifyGame} from "../GameNotifications";
 
 class BoatManager {
 	private readonly boats: Boat[] = [];
@@ -81,6 +83,9 @@ class BoatManager {
 		owner.removeTroops(troops);
 
 		this.boats.push(new Boat(owner, path, troops));
+
+		const landingOwner = territoryManager.getOwner(path[path.length - 1]);
+		notifyGame({type: "naval", owner, target: landingOwner === territoryManager.OWNER_NONE ? null : playerManager.getPlayer(landingOwner), troops});
 	}
 
 	/**

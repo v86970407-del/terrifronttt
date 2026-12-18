@@ -25,6 +25,7 @@ class BoatRenderer extends BaseRendererLayer {
 	}
 
 	render(context: GameGLContext): void {
+		if (!getSetting("show-boats")) return;
 		context.bind(this.program, this.vao);
 
 		const xMin = mapNavigationHandler.getMapX(0);

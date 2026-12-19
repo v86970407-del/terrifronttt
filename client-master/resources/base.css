@@ -5216,3 +5216,598 @@ dialog.loading-screen.loading-screen-leaving {
 		animation: none !important;
 	}
 }
+
+
+/* =====================================================================================================================
+ * Theme selector (ThemeSelector.ts)
+ *
+ * A showcase: the previewed theme's own background fills the screen, the map is drawn with that theme (sample
+ * territories included), and the dock on the left switches themes. Same animation scheme as the map selector:
+ * everything starts in its hidden pose, .ts-in moves it to the final pose, .ts-leaving fades the screen out.
+ * ===================================================================================================================== */
+
+#ThemeSelector.ts-root {
+	--ts-ink: #ffffff;
+	--ts-shadow: rgba(3, 9, 16, 0.6);
+	--ts-gold: #f2ca54;
+	--ts-gold-hi: #fff0a3;
+	--ts-gold-lo: #bd8e24;
+	--ts-gold-hover: #ffdc70;
+	--ts-gold-press: #dfb53d;
+	--ts-gold-ink: #302611;
+	--ts-panel: #17314a;
+	--ts-panel-hi: #35597a;
+	--ts-panel-lo: #0d2133;
+	--ts-notch: polygon(
+		0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0,
+		calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+		100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+		4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px)
+	);
+	--ts-cursor: url("/resources/assets/tile_0028-large.png") 0 0, pointer;
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	color: var(--ts-ink);
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 16px;
+	line-height: 24px;
+	user-select: none;
+}
+
+#ThemeSelector.ts-leaving {
+	opacity: 0;
+	transition: opacity 0.4s ease-in;
+	pointer-events: none;
+}
+
+#ThemeSelector .ts-backdrop {
+	position: absolute;
+	inset: 0;
+	background-color: #0a1d2b;
+	transition: background-color 0.75s ease;
+}
+
+#ThemeSelector .ts-vignette {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at 50% 46%, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.38) 100%);
+	pointer-events: none;
+}
+
+#ThemeSelector .ts-title,
+#ThemeSelector .ts-main,
+#ThemeSelector .ts-footer {
+	position: relative;
+}
+
+#ThemeSelector .ts-title {
+	flex: none;
+	margin: 0;
+	padding: 28px 16px 0;
+	font-family: inherit;
+	font-size: 32px;
+	font-weight: normal;
+	line-height: 40px;
+	text-align: center;
+	text-shadow: 3px 3px 0 var(--ts-shadow);
+	opacity: 0;
+	transform: translateY(-28px);
+	transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+
+/* Main area: dock | showcase | balance */
+
+#ThemeSelector .ts-main {
+	flex: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: 144px minmax(0, 1fr) 144px;
+	align-items: stretch;
+	padding: 8px 20px 0;
+}
+
+#ThemeSelector .ts-dock {
+	align-self: center;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	opacity: 0;
+	transform: translateX(-40px);
+	transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+
+#ThemeSelector .ts-showcase {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-height: 0;
+	opacity: 0;
+	transform: scale(0.92);
+	transition: opacity 0.3s ease-in, transform 0.35s ease-in;
+}
+
+#ThemeSelector .ts-hero {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	display: flex;
+	justify-content: center;
+	padding: 4px 0 14px;
+	box-sizing: border-box;
+}
+
+#ThemeSelector .ts-frame {
+	position: relative;
+	height: 100%;
+	max-width: 100%;
+	aspect-ratio: var(--ar, 1);
+	overflow: hidden;
+	background: rgba(0, 0, 0, 0.18);
+	outline: 2px solid rgba(255, 255, 255, 0.14);
+	box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+#ThemeSelector .ts-layer {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+/* The bright line that travels along the edge of the wipe */
+
+#ThemeSelector .ts-wipe-edge {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 2;
+	width: 4px;
+	margin-left: -2px;
+	background: #ffffff;
+	box-shadow: 0 0 18px 6px rgba(255, 255, 255, 0.55);
+	pointer-events: none;
+}
+
+/* Name, tagline and colour chips */
+
+#ThemeSelector .ts-info {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding-bottom: 12px;
+	text-align: center;
+}
+
+#ThemeSelector .ts-info-name {
+	margin: 0;
+	font-family: inherit;
+	font-size: 32px;
+	font-weight: normal;
+	line-height: 40px;
+	color: var(--ts-ink);
+	text-shadow: 2px 2px 0 var(--ts-shadow);
+}
+
+#ThemeSelector .ts-info-tagline {
+	margin: 0;
+	max-width: 640px;
+	text-shadow: 2px 2px 0 var(--ts-shadow);
+}
+
+#ThemeSelector .ts-swatches {
+	display: flex;
+	gap: 8px;
+	margin-top: 4px;
+}
+
+#ThemeSelector .ts-swatch {
+	display: block;
+	width: 28px;
+	height: 28px;
+	outline: 2px solid rgba(255, 255, 255, 0.85);
+	box-shadow: 2px 2px 0 var(--ts-shadow);
+}
+
+/* Theme dock */
+
+#ThemeSelector .ts-tile {
+	position: relative;
+	display: block;
+	box-sizing: border-box;
+	width: 128px;
+	margin: 0;
+	padding: 6px 6px 4px;
+	border: none;
+	background: var(--ts-panel);
+	color: var(--ts-ink);
+	font: inherit;
+	text-align: center;
+	text-shadow: 2px 2px 0 var(--ts-panel-lo);
+	cursor: var(--ts-cursor);
+	clip-path: var(--ts-notch);
+	box-shadow:
+		inset 0 2px 0 0 var(--ts-panel-hi),
+		inset 0 -4px 0 0 var(--ts-panel-lo);
+	transition: transform 0.25s cubic-bezier(0.22, 0.8, 0.24, 1), background-color 0.2s ease;
+}
+
+#ThemeSelector .ts-tile:hover {
+	background: var(--ts-panel-hi);
+}
+
+#ThemeSelector .ts-tile-current,
+#ThemeSelector .ts-tile-current:hover {
+	background: var(--ts-gold);
+	color: var(--ts-gold-ink);
+	text-shadow: 1px 1px 0 rgba(255, 240, 174, 0.75);
+	transform: translateX(10px) scale(1.06);
+	box-shadow:
+		inset 0 2px 0 0 var(--ts-gold-hi),
+		inset 0 -4px 0 0 var(--ts-gold-lo);
+}
+
+#ThemeSelector .ts-tile-thumb {
+	display: block;
+	width: 116px;
+	height: 116px;
+	margin-bottom: 6px;
+	background: rgba(0, 0, 0, 0.25);
+}
+
+#ThemeSelector .ts-tile-name {
+	display: block;
+	padding-top: 4px;
+}
+
+/* "In use" badge: a pixel check mark on the tile */
+
+#ThemeSelector .ts-tile-check {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	width: 24px;
+	height: 24px;
+	background: #3fbf6a;
+	box-shadow: 2px 2px 0 var(--ts-shadow);
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+}
+
+#ThemeSelector .ts-tile-check::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: #ffffff;
+	clip-path: polygon(16.7% 50%, 33.3% 50%, 33.3% 66.7%, 41.7% 66.7%, 41.7% 75%, 50% 75%, 50% 58.3%, 58.3% 58.3%, 58.3% 41.7%, 66.7% 41.7%, 66.7% 25%, 83.3% 25%, 83.3% 41.7%, 75% 41.7%, 75% 58.3%, 66.7% 58.3%, 66.7% 66.7%, 58.3% 66.7%, 58.3% 83.3%, 41.7% 83.3%, 41.7% 91.7%, 33.3% 91.7%, 33.3% 83.3%, 25% 83.3%, 25% 66.7%, 16.7% 66.7%);
+}
+
+#ThemeSelector .ts-tile-check[hidden] {
+	display: none;
+}
+
+/* Bottom bar */
+
+#ThemeSelector .ts-footer {
+	flex: none;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: end;
+	gap: 16px;
+	padding: 8px 24px 24px;
+	opacity: 0;
+	transform: translateY(32px);
+	transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+
+#ThemeSelector .ts-back {
+	justify-self: start;
+}
+
+#ThemeSelector .ts-toggle {
+	justify-self: end;
+}
+
+#ThemeSelector .ts-button {
+	margin: 0;
+	border: none;
+	font: inherit;
+	cursor: var(--ts-cursor);
+	clip-path: var(--ts-notch);
+}
+
+#ThemeSelector .ts-back,
+#ThemeSelector .ts-toggle {
+	padding: 14px 24px 4px;
+	background: var(--ts-panel);
+	color: var(--ts-ink);
+	text-shadow: 2px 2px 0 var(--ts-panel-lo);
+	box-shadow:
+		inset 0 2px 0 0 var(--ts-panel-hi),
+		inset 0 -4px 0 0 var(--ts-panel-lo);
+}
+
+#ThemeSelector .ts-back:hover,
+#ThemeSelector .ts-toggle:hover {
+	background: var(--ts-panel-hi);
+}
+
+#ThemeSelector .ts-select {
+	min-width: 240px;
+	padding: 18px 48px 8px;
+	background: var(--ts-gold);
+	color: var(--ts-gold-ink);
+	font-size: 24px;
+	line-height: 32px;
+	text-shadow: 1px 1px 0 rgba(255, 240, 174, 0.75);
+	box-shadow:
+		inset 0 2px 0 0 var(--ts-gold-hi),
+		inset 0 -6px 0 0 var(--ts-gold-lo);
+}
+
+#ThemeSelector .ts-select:hover:not(:disabled) {
+	background: var(--ts-gold-hover);
+}
+
+#ThemeSelector .ts-select:active:not(:disabled) {
+	padding-top: 20px;
+	padding-bottom: 6px;
+	background: var(--ts-gold-press);
+}
+
+#ThemeSelector .ts-select:disabled {
+	background: #5f8f6c;
+	color: #f2fff5;
+	text-shadow: 2px 2px 0 rgba(10, 40, 20, 0.5);
+	box-shadow:
+		inset 0 2px 0 0 #8fc29c,
+		inset 0 -6px 0 0 #3f6b4b;
+	cursor: default;
+}
+
+#ThemeSelector .ts-back:active,
+#ThemeSelector .ts-toggle:active {
+	padding-top: 16px;
+	padding-bottom: 2px;
+}
+
+#ThemeSelector .ts-button:focus-visible,
+#ThemeSelector .ts-tile:focus-visible {
+	outline: 2px solid var(--ts-ink);
+	outline-offset: 3px;
+}
+
+/* Entrance, staggered */
+
+#ThemeSelector.ts-in .ts-title {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.5s ease-out 0.15s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s;
+}
+
+#ThemeSelector.ts-in .ts-showcase {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.6s ease-out 0.05s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s;
+}
+
+#ThemeSelector.ts-in .ts-dock {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.5s ease-out 0.3s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s;
+}
+
+#ThemeSelector.ts-in .ts-footer {
+	opacity: 1;
+	transform: none;
+	transition: opacity 0.5s ease-out 0.4s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s;
+}
+
+/* Small screens: the dock becomes a row under the preview */
+
+@media screen and (max-width: 900px) {
+	#ThemeSelector .ts-title {
+		padding-top: 20px;
+		font-size: 24px;
+		line-height: 32px;
+	}
+
+	#ThemeSelector .ts-main {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto;
+		padding: 4px 12px 0;
+	}
+
+	#ThemeSelector .ts-showcase {
+		grid-row: 1;
+	}
+
+	#ThemeSelector .ts-dock {
+		grid-row: 2;
+		flex-direction: row;
+		justify-content: center;
+		gap: 10px;
+		padding-top: 8px;
+		transform: translateY(24px);
+	}
+
+	#ThemeSelector .ts-main-balance {
+		display: none;
+	}
+
+	#ThemeSelector .ts-tile {
+		width: 96px;
+		padding: 4px 4px 2px;
+	}
+
+	#ThemeSelector .ts-tile-thumb {
+		width: 88px;
+		height: 88px;
+	}
+
+	#ThemeSelector .ts-tile-current,
+	#ThemeSelector .ts-tile-current:hover {
+		transform: translateY(-6px) scale(1.04);
+	}
+
+	#ThemeSelector .ts-info-name {
+		font-size: 24px;
+		line-height: 32px;
+	}
+
+	#ThemeSelector .ts-info-tagline {
+		display: none;
+	}
+
+	#ThemeSelector .ts-footer {
+		grid-template-columns: auto 1fr auto;
+		gap: 10px;
+		padding: 8px 12px 16px;
+	}
+
+	#ThemeSelector .ts-select {
+		min-width: 0;
+		padding: 14px 16px 6px;
+		font-size: 16px;
+		line-height: 24px;
+	}
+
+	#ThemeSelector .ts-toggle,
+	#ThemeSelector .ts-back {
+		padding-left: 14px;
+		padding-right: 14px;
+	}
+}
+
+@media screen and (max-height: 560px) {
+	#ThemeSelector .ts-title {
+		padding-top: 10px;
+		font-size: 24px;
+		line-height: 32px;
+	}
+
+	#ThemeSelector .ts-info-tagline,
+	#ThemeSelector .ts-swatches {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#ThemeSelector,
+	#ThemeSelector * {
+		transition: none !important;
+		animation: none !important;
+	}
+}
+
+
+/* =====================================================================================================================
+ * Name tags and leader crown (NameTagOverlay.ts)
+ *
+ * Human players get a badge with their flag and name above their territory, bots keep the plain map text. The crown
+ * sits above the name of the player who is first on the leaderboard.
+ * Everything is sized in em: NameTagOverlay.ts sets one font size per tag, and the sizes below have to stay in sync
+ * with the width constants there. Minecraftia is crisp at multiples of 8px, other sizes are slightly soft.
+ * ===================================================================================================================== */
+
+.name-tag-layer {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.name-tag {
+	position: absolute;
+	left: 0;
+	top: 0;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: 2.5em;
+	padding: 0 0.9em 0.15em;
+	border-radius: 0.25em;
+	background: #334a5d;
+	box-shadow:
+		inset 0 0.1em 0 #4c6478,
+		inset 0 -0.2em 0 #22323f,
+		0 0.1em 0.3em rgba(0, 0, 0, 0.35);
+	color: #e3e6e9;
+	font-family: "Minecraftia 2.0", monospace;
+	font-size: 16px;
+	line-height: 1;
+	white-space: nowrap;
+	opacity: 0;
+	transition: opacity 180ms linear;
+	will-change: transform;
+}
+
+.name-tag:has(.name-tag-flag) {
+	padding: 0 1em 0.15em 0.7em;
+}
+
+.name-tag.is-visible {
+	opacity: 1;
+}
+
+.name-tag-flag {
+	flex: none;
+	width: 2.7em;
+	height: 1.8em;
+	margin-right: 0.65em;
+	object-fit: cover;
+	image-rendering: pixelated;
+}
+
+.name-tag-text {
+	position: relative;
+	top: 0.06em;
+}
+
+.name-crown {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 3.4em;
+	font-size: 16px;
+	opacity: 0;
+	transition: opacity 180ms linear;
+	will-change: transform;
+}
+
+.name-crown.is-visible {
+	opacity: 1;
+}
+
+.name-crown-image {
+	display: block;
+	width: 100%;
+	height: auto;
+	overflow: visible;
+	filter: drop-shadow(0 0.12em 0 rgba(0, 0, 0, 0.3));
+	animation: name-crown-bob 1.6s steps(1) infinite;
+}
+
+/* the crown hops up one pixel step and back */
+@keyframes name-crown-bob {
+	0% { transform: translateY(0); }
+	50% { transform: translateY(-0.14em); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.name-tag,
+	.name-crown {
+		transition: none;
+	}
+
+	.name-crown-image {
+		animation: none;
+	}
+}

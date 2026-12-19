@@ -106,6 +106,13 @@ export function getTheme(id: string): GameTheme {
 	return theme;
 }
 
+/**
+ * @returns every registered theme
+ */
+export function getRegisteredThemes(): GameTheme[] {
+	return Object.values(registry);
+}
+
 // The following lines are filled in by the build process
 // BUILD_THEMES_REGISTER
 // End of theme register block

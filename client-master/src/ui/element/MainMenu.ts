@@ -6,6 +6,7 @@ import {t} from "../../util/Lang";
 import {displayAlert} from "../type/TextNode";
 import {gameLoadFailRegistry} from "../../game/GameLoader";
 import {openMapSelector} from "./MapSelector";
+import {openThemeSelector} from "./ThemeSelector";
 import {closeMultiplayerLobby, openMultiplayerLobby} from "./MultiplayerLobby";
 import buttonSoundUrl from "../../../resources/assets/button-sound.ogg";
 import backgroundMusicUrl from "../../../resources/assets/Wintry by Matthew C. Wright.mp3";
@@ -83,7 +84,7 @@ document.addEventListener("keydown", event => {
 function playButtonSound(event: Event): void {
 	if (!(event.target instanceof Element)) return;
 	const button = event.target.closest("button");
-	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel") && !button.closest("#GameSettings") && !button.closest("#MapSelector"))) return;
+	if (!button || (!button.closest("#MainMenuContainer") && !button.closest("#defaultPanel") && !button.closest("#GameSettings") && !button.closest("#MapSelector") && !button.closest("#ThemeSelector"))) return;
 	buttonSound.currentTime = 0;
 	void buttonSound.play().catch(error => console.warn("Failed to play homepage button sound.", error));
 }
@@ -170,14 +171,6 @@ function updateThemePreview() {
 	themePreviewName.textContent = theme.name;
 	themePreviewSelected.hidden = !isSelected;
 	btnSelectTheme.setAttribute("aria-pressed", String(isSelected));
-}
-
-function showThemePicker() {
-	homeMenuMainView.hidden = true;
-	homeMenuThemeView.hidden = false;
-	homeMenuCenter.classList.add("home-menu-theme-picker-active");
-	displayedThemeIndex = Math.max(0, themeChoices.findIndex(theme => theme.id === getSetting("theme").id));
-	updateThemePreview();
 }
 
 function hideThemePicker() {
@@ -385,7 +378,7 @@ startFlagCatalogLoad();
 updateCountryFlagButton(getSetting("country-flag-none") ? "" : getSetting("country-flag"));
 
 registerClickListener("btnOpenSettings", () => showUIElement("GameSettings"));
-registerClickListener("btnShowThemes", showThemePicker);
+registerClickListener("btnShowThemes", openThemeSelector);
 registerClickListener("btnBackFromThemes", hideThemePicker);
 registerClickListener(btnShowFlags, showFlagPicker);
 registerClickListener("btnShowServers", showServerBrowser);
